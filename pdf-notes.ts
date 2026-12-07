@@ -23,10 +23,10 @@ import { DEFAULT_SETTINGS, type PluginSettings } from "./settings";
 
 // "Get more pages": the account picks a plan or a page pack, with one-click checkout. Without one
 // (the plugin is unloading), the website's page pack checkout.
-function getMorePages(settings: PluginSettings, planIncludesPages: boolean) {
+function getMorePages(settings: PluginSettings, planIncludesPages: boolean, pagesShort: number, then?: () => void) {
 	const account = scanAccountHooks();
 	if (account) {
-		account.morePages(planIncludesPages);
+		account.morePages(planIncludesPages, pagesShort, then);
 		return;
 	}
 	window.open((settings.websiteUrl || DEFAULT_SETTINGS.websiteUrl).replace(/\/+$/, "") + "/checkout?plan=pages&src=plugin_pdf");
@@ -602,7 +602,19 @@ export class PdfToNotesModal extends Modal {
 				moreButton = button;
 				button
 					.setButtonText("Get more pages")
-					.onClick(() => getMorePages(this.settings, quota !== null && quota.included !== null));
+					.onClick(() =>
+						getMorePages(
+							this.settings,
+							quota !== null && quota.included !== null,
+							Math.max(0, to - from + 1 - covered()),
+							// Connected or upgraded: quote again with the new credits or plan.
+							() => {
+								if (!this.running) {
+									this.renderSetup();
+								}
+							}
+						)
+					);
 			})
 			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));
 		updateCost();
@@ -684,7 +696,7 @@ export class PdfToNotesModal extends Modal {
 			if (conversion.stopReason === "page_limit") {
 				setting.addButton((button) =>
 					// Only a plan's included pages run out like this; free credits stop with no_credits.
-					button.setButtonText("Get more pages").onClick(() => getMorePages(this.settings, true))
+					button.setButtonText("Get more pages").onClick(() => getMorePages(this.settings, true, pending))
 				);
 			}
 		}

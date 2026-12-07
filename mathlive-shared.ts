@@ -109,8 +109,9 @@ export interface ScanAccount {
 	// What an action costs this account, like "1 credit", or "" when it costs nothing here.
 	costOf(action: CreditAction): string;
 	// "Get more pages" in PDF to notes: a page pack when the account's plan includes pages, the
-	// plans when it pays pages with free credits.
-	morePages(planIncludesPages: boolean): void;
+	// plans when it pays pages with free credits, and a free account when there is none yet.
+	// `pagesShort` is how many of the chosen pages it can't pay for now; `then` runs once it can.
+	morePages(planIncludesPages: boolean, pagesShort: number, then?: () => void): void;
 }
 
 // The AI actions the server charges credits for.

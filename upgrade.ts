@@ -89,7 +89,9 @@ export class UpgradeModal extends Modal {
 		private readonly account: CloudAccount,
 		private readonly resume?: () => void,
 		private readonly reason: UpgradeReason = "out",
-		private readonly src: UpgradeSource = "plugin_out"
+		private readonly src: UpgradeSource = "plugin_out",
+		// For "pages": how many of the chosen pages the free credits don't cover.
+		private readonly pagesShort = 0
 	) {
 		super(app);
 	}
@@ -133,9 +135,11 @@ export class UpgradeModal extends Modal {
 
 		if (this.opened) {
 			contentEl.createEl("p", {
-				text: this.resume
-					? "Finish paying in your browser. This window closes and your scan finishes as soon as your plan is active."
-					: "Finish paying in your browser. This window closes as soon as your plan is active.",
+				text: !this.resume
+					? "Finish paying in your browser. This window closes as soon as your plan is active."
+					: this.reason === "pages"
+						? "Finish paying in your browser. This window closes as soon as your plan is active, and your PDF is ready to convert."
+						: "Finish paying in your browser. This window closes and your scan finishes as soon as your plan is active.",
 			});
 			new Setting(contentEl)
 				.addButton((button) =>
@@ -150,14 +154,18 @@ export class UpgradeModal extends Modal {
 				text: `You've used all your free credits. You're topped up to ${prices.monthlyFreeCredits} again on ${date}.`,
 			});
 		} else if (this.reason === "pages") {
+			const short = this.pagesShort > 0 ? `Your credits cover all but ${this.pagesShort} ${this.pagesShort === 1 ? "page" : "pages"} of this PDF. ` : "";
 			contentEl.createEl("p", {
-				text: "On the free plan each PDF page costs a credit. A plan comes with pages every month.",
+				text: `${short}On the free plan each page costs a credit; Unlimited reads ${prices.lifetimePages} pages every month, so whole lecture notes and papers convert in one go.`,
 			});
 		}
 		contentEl.createEl("p", {
-			text: this.resume
-				? "Go unlimited and this scan finishes as soon as you're back:"
-				: "Go unlimited and never count credits again:",
+			text:
+				this.reason === "pages"
+					? "Go unlimited and convert this PDF as soon as you're back:"
+					: this.resume
+						? "Go unlimited and this scan finishes as soon as you're back:"
+						: "Go unlimited and never count credits again:",
 		});
 		const list = contentEl.createEl("ul", { cls: "mathlive-upgrade-list" });
 		list.createEl("li", { text: "Unlimited scans, drawings and magic edits" });
