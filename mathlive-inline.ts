@@ -33,6 +33,7 @@ import {
 } from "./mathlive-shared";
 import { openMagicEditPopover } from "./magic-edit";
 import { toMathJaxLatex } from "./mathjax-latex";
+import { toEditorLatex, toNoteLatex } from "./line-breaks";
 import type { PluginSettings } from "./settings";
 
 interface WidgetConfig {
@@ -103,7 +104,7 @@ class MathLiveWidget extends WidgetType {
 	toDOM(view: EditorView): HTMLElement {
 		const wrapper = createDiv();
 		const mfe = createMathfield({
-			initialValue: this.equation,
+			initialValue: this.editorLatex(),
 			inline: this.isInline,
 		});
 
@@ -114,7 +115,7 @@ class MathLiveWidget extends WidgetType {
 		mfe.defaultMode = this.isInline ? "inline-math" : "math";
 		mfe.dataset.from = `${this.config.from}`;
 		mfe.dataset.to = `${this.config.to}`;
-		mfe.dataset.initialValue = this.equation;
+		mfe.dataset.initialValue = this.editorLatex();
 
 		this.style(wrapper);
 		this.bindInputHandlers(wrapper, mfe, view);
@@ -139,13 +140,23 @@ class MathLiveWidget extends WidgetType {
 			activeElement === mfe ||
 			(activeElement instanceof Node && mfe.contains(activeElement));
 
-		if (!isFocused && mfe.value !== this.equation) {
-			mfe.value = this.equation;
-			mfe.dataset.initialValue = this.equation;
+		if (!isFocused && mfe.value !== this.editorLatex()) {
+			mfe.value = this.editorLatex();
+			mfe.dataset.initialValue = this.editorLatex();
 			mfe.dataset.hasUnsavedChanges = "false";
 		}
 
 		return true;
+	}
+
+	// What MathLive shows for the formula, and what goes back into the note for what it gives.
+	private editorLatex(): string {
+		return this.isInline ? this.equation : toEditorLatex(this.equation);
+	}
+
+	private noteLatex(value: string): string {
+		const latex = toMathJaxLatex(value);
+		return this.isInline ? latex : toNoteLatex(latex, this.equation);
 	}
 
 	private style(wrapper: HTMLDivElement) {
@@ -184,7 +195,7 @@ class MathLiveWidget extends WidgetType {
 	) {
 		// The note gets LaTeX that Obsidian's MathJax can draw.
 		const dispatchChange = (value: string) => {
-			const newValue = toMathJaxLatex(value);
+			const newValue = this.noteLatex(value);
 			const from = Number.parseInt(mfe.dataset.from ?? "", 10);
 			const to = Number.parseInt(mfe.dataset.to ?? "", 10);
 			if (Number.isNaN(from) || Number.isNaN(to)) {
@@ -201,7 +212,7 @@ class MathLiveWidget extends WidgetType {
 
 			this.equation = newValue;
 			mfe.dataset.to = `${from + newValue.length}`;
-			mfe.dataset.initialValue = newValue;
+			mfe.dataset.initialValue = this.editorLatex();
 			mfe.dataset.hasUnsavedChanges = "false";
 		};
 
@@ -311,7 +322,7 @@ class MathLiveWidget extends WidgetType {
 
 		if (this.hooks.getSettings().immediateInlineUpdate) {
 			mfe.addEventListener("input", () => {
-				if (this.equation !== toMathJaxLatex(mfe.value)) {
+				if (this.equation !== this.noteLatex(mfe.value)) {
 					dispatchChange(mfe.value);
 				}
 			});
@@ -325,7 +336,7 @@ class MathLiveWidget extends WidgetType {
 					return;
 				}
 
-				if (toMathJaxLatex(mfe.value) !== this.equation) {
+				if (this.noteLatex(mfe.value) !== this.equation) {
 					dispatchChange(mfe.value);
 				}
 				mfe.dataset.hasUnsavedChanges = "false";

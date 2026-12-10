@@ -57,6 +57,7 @@ import {
 import { PhoneLink } from "./phone-link";
 import { type MagicEditBox, openMagicEditPopover } from "./magic-edit";
 import { toMathJaxLatex } from "./mathjax-latex";
+import { toEditorLatex, toNoteLatex } from "./line-breaks";
 import { endDrawSessions, openDrawWindow, PairPhoneModal } from "./draw";
 import { FormulaSearchModal } from "./formula-search";
 import { convertPdfToNotes, isPdf } from "./pdf-notes";
@@ -1271,13 +1272,16 @@ class MathLiveModal extends Modal {
 		this.replaceFrom = selectionTarget.from;
 		this.replaceTo = selectionTarget.to;
 		const parseResult = parseMathSelection(selectionTarget.text, this.inline);
-		const {initialLatex, resultRenderTemplate} = parseResult;
+		const {initialLatex} = parseResult;
+		// A $$ formula's line breaks show in MathLive inside \displaylines and go back as they were (#93).
+		const resultRenderTemplate = (result: string) =>
+			parseResult.resultRenderTemplate(this.inline ? result : toNoteLatex(result, initialLatex));
 		this.resultRenderTemplate = resultRenderTemplate
 
 		this.renderedResult = resultRenderTemplate(initialLatex);
 
 		this.mfe = createMathfield({
-			initialValue: initialLatex,
+			initialValue: this.inline ? initialLatex : toEditorLatex(initialLatex),
 			inline: this.inline,
 			id: "mathlive-modal-field",
 			onInput: (value) => {

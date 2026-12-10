@@ -480,6 +480,46 @@ function keepFocusOnKeyboardTaps(mfe: MathfieldElement) {
 	});
 }
 
+// MathLive reads shortcuts such as Ctrl+Z by the key's place on a US keyboard, so on a German
+// keyboard Ctrl+Z redid and Ctrl+Y undid (#92). Undo, redo and select all, when their key types a
+// different letter than the US key in that place, are handed to MathLive again as that letter's
+// key. Keyboards that don't type Latin letters keep MathLive's US places, as other apps do.
+const LETTER_SHORTCUTS = /^[azyAZY]$/;
+function useTypedLettersForShortcuts(mfe: MathfieldElement) {
+	mfe.addEventListener(
+		"keydown",
+		(event: KeyboardEvent) => {
+			if (!event.isTrusted || !(event.ctrlKey || event.metaKey) || !LETTER_SHORTCUTS.test(event.key)) {
+				return;
+			}
+			const typed = `Key${event.key.toUpperCase()}`;
+			// MathLive's own text box inside the formula.
+			const target = event.composedPath()[0] as HTMLElement | undefined;
+			if (!/^Key[A-Z]$/.test(event.code) || event.code === typed || !target || target === mfe) {
+				return;
+			}
+
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			target.dispatchEvent(
+				new KeyboardEvent("keydown", {
+					key: event.key,
+					code: typed,
+					ctrlKey: event.ctrlKey,
+					metaKey: event.metaKey,
+					altKey: event.altKey,
+					shiftKey: event.shiftKey,
+					repeat: event.repeat,
+					bubbles: true,
+					cancelable: true,
+					composed: true,
+				})
+			);
+		},
+		true
+	);
+}
+
 export function createMathfield(config: MathfieldConfig): MathfieldElement {
 	if (!mathfieldElementCtor) {
 		throw new Error("MathLive was not initialized before creating a math-field.");
@@ -502,22 +542,33 @@ export function createMathfield(config: MathfieldConfig): MathfieldElement {
 	closeMenuFromOutside(mfe);
 	attachShorthands(mfe);
 	keepFocusOnKeyboardTaps(mfe);
+	useTypedLettersForShortcuts(mfe);
 
 	if (!config.inline) {
+		// Enter starts a new line. MathLive does that itself inside \displaylines and environments
+		// such as matrices; elsewhere it does nothing, and then the new line is added here. Adding
+		// it after MathLive already had made every Enter after the first add two lines (#93).
+		let valueBeforeEnter: string | null = null;
+		const isPlainEnter = (event: KeyboardEvent) =>
+			event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+		mfe.addEventListener(
+			"keydown",
+			(event: KeyboardEvent) => {
+				valueBeforeEnter = isPlainEnter(event) ? mfe.value : null;
+			},
+			true
+		);
 		mfe.addEventListener("keydown", (event: KeyboardEvent) => {
-			if (
-				event.key !== "Enter" ||
-				event.ctrlKey ||
-				event.metaKey ||
-				event.altKey ||
-				event.shiftKey
-			) {
+			if (!isPlainEnter(event) || valueBeforeEnter === null) {
 				return;
 			}
 
 			event.preventDefault();
 			event.stopPropagation();
-			mfe.executeCommand("addRowAfter");
+			if (mfe.value === valueBeforeEnter) {
+				mfe.executeCommand("addRowAfter");
+			}
+			valueBeforeEnter = null;
 		});
 	}
 
