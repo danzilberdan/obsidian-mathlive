@@ -472,6 +472,20 @@ body.mathlive-editing-inline .cm-editor div.callout .math-inline .MathJax {
   display: none;
 }
 
+/* Formulas in a table are drawn by Obsidian inside its table widget, where MathLive's editors
+   never go, so they stay visible there (#91). */
+body.mathlive-hide-mathjax-inline .cm-editor .cm-table-widget .math-inline .MathJax,
+body.mathlive-hide-rendered-inline .cm-editor .cm-table-widget .math-inline .MathJax,
+body.mathlive-editing-inline .cm-editor .cm-table-widget .math-inline .MathJax {
+  display: inline;
+}
+
+body.mathlive-hide-mathjax-block .cm-editor .cm-table-widget .math-block .MathJax,
+body.mathlive-hide-rendered-block .cm-editor .cm-table-widget .math-block .MathJax,
+body.mathlive-editing-block .cm-editor .cm-table-widget .math-block .MathJax {
+  display: block;
+}
+
 .mathlive-settings-intro {
   white-space: pre-wrap;
 }

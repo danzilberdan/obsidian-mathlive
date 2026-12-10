@@ -109,7 +109,12 @@ async function requestEdit(settings: PluginSettings, latex: string, instruction:
 	};
 }
 
-function failureMessage(code: string, error: unknown): string {
+function failureMessage(code: string, error: unknown, settings: PluginSettings): string {
+	// Self-hosted scanners such as LaTeX-OCR read images only, and the old message blamed MathLive's
+	// own server or the connection (#66).
+	if (settings.useLocalInference && ["edit_unavailable", "voice_unavailable", "timeout", "unavailable"].includes(code)) {
+		return `Your self-hosted scanner (${scannerAddress(settings)}) can't do Magic edit. Turn off Self-hosted scanner in Settings → MathLive to use the MathLive scanner for it.`;
+	}
 	switch (code) {
 		case "edit_unavailable":
 		case "voice_unavailable":
@@ -449,7 +454,7 @@ export class MagicEditBox {
 				account.needsAccount(outOfCredits(code) ? "no_credits" : "auth", resume);
 				return;
 			}
-			this.showStatus(failureMessage(code, error), "error", true);
+			this.showStatus(failureMessage(code, error, this.target.settings), "error", true);
 			this.focus();
 			return;
 		}

@@ -544,12 +544,18 @@ export class CloudAccount {
 
 	// "Get more pages" in PDF to notes. A free account pays pages with credits, so a plan is
 	// what gets it pages; a plan that includes pages buys a pack straight away.
-	morePages(planIncludesPages: boolean) {
+	morePages(planIncludesPages: boolean, pagesShort: number, then?: () => void) {
+		// A trial or no key yet: a free account is the next step, and it's free. Buying on the
+		// website from here meant signing in there for an account this device isn't using.
+		if (this.usesCloud() && !this.isConnected()) {
+			new ConnectModal(this.host.app, this, "more_pages", then).open();
+			return;
+		}
 		if (planIncludesPages) {
 			void this.checkoutUrl("pages", "plugin_pdf").then((url) => window.open(url));
 			return;
 		}
-		this.upgrade("plugin_pdf", "pages");
+		new UpgradeModal(this.host.app, this, then, "pages", "plugin_pdf", pagesShort).open();
 	}
 
 	// What to do next about the plan: connect for more free credits, or upgrade. `src` says where
@@ -591,18 +597,20 @@ export class CloudAccount {
 	}
 }
 
-type ConnectReason = "trial_used" | "trial_unavailable" | "disconnected";
+type ConnectReason = "trial_used" | "trial_unavailable" | "disconnected" | "more_pages";
 
 const CONNECT_TITLES: Record<ConnectReason, string> = {
 	trial_used: "Your trial credits are used up",
 	trial_unavailable: "Connect MathLive to scan",
 	disconnected: "Connect MathLive again",
+	more_pages: "Get more PDF pages",
 };
 
 const CONNECT_REASONS: Record<ConnectReason, string> = {
 	trial_used: "Keep scanning with a free MathLive account.",
 	trial_unavailable: "Scanning needs a free MathLive account.",
 	disconnected: "This device was disconnected from your MathLive account.",
+	more_pages: "Your trial credits don't cover this PDF. A free MathLive account reads 10 more pages, one credit each.",
 };
 
 // Asks the user to connect at the moment a scan needs an account, then runs the scan once

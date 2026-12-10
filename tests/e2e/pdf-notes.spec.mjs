@@ -227,10 +227,27 @@ test.describe("converting a PDF to notes", () => {
 		await button(page, "Get more pages").click();
 		const upgrade = page.locator(".mathlive-upgrade-modal");
 		await expect(upgrade.locator(".modal-title")).toHaveText("Get more PDF pages");
-		await expect(upgrade).toContainText("300 PDF pages a month");
+		await expect(upgrade).toContainText("Your credits cover all but 1 page of this PDF.");
+		await expect(upgrade).toContainText("Unlimited reads 300 pages every month");
+		await expect(upgrade).toContainText("Go unlimited and convert this PDF as soon as you're back");
 		await upgrade.getByRole("button", { name: "Go unlimited" }).click();
 		await expect.poll(() => openedUrls(page)).toEqual(["https://checkout.example/go?plan=annual&src=plugin_pdf"]);
 		await upgrade.getByRole("button", { name: "Close" }).click();
+		await button(page, "Cancel").click();
+
+		// A trial is offered a free account first: that's 10 more pages, and it's free.
+		await recordOpenedUrls(page);
+		await setSettings(page, { apiKey: "trial-two-credits", apiKeySource: "trial" });
+		await runCommand(page, "mathlive:convert-pdf-to-notes");
+		await page.keyboard.type("Lecture");
+		await page.keyboard.press("Enter");
+		await button(page, "Get more pages").click();
+		const connect = page.locator(".mathlive-connect-modal");
+		await expect(connect.locator(".modal-title")).toHaveText("Get more PDF pages");
+		await expect(connect).toContainText("A free MathLive account reads 10 more pages");
+		await expect(connect.getByRole("button", { name: "Connect" })).toBeVisible();
+		expect(await openedUrls(page)).toHaveLength(0);
+		await connect.getByRole("button", { name: "Not now" }).click();
 		await button(page, "Cancel").click();
 	});
 

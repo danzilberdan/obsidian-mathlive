@@ -85,6 +85,15 @@ export function startStubScanner(port = 8502) {
 	const STATUS = {
 		"trial-key": { hasUnlimitedAccess: false, scansLeft: 2, trial: true, email: "", device: "Trial" },
 		"low-key": { hasUnlimitedAccess: false, scansLeft: 2, trial: false, email: "ada@example.com", device: null },
+		// A trial that pays PDF pages with its 2 credits.
+		"trial-two-credits": {
+			hasUnlimitedAccess: false,
+			scansLeft: 2,
+			trial: true,
+			email: "",
+			device: "Trial",
+			pages: { plan: "free", included: null, used: 0, credits: 0, left: 2, resetsAt: null, costCeilingReached: false },
+		},
 		// A free account that pays PDF pages with its 2 credits.
 		"two-credits-left": {
 			hasUnlimitedAccess: false,
