@@ -103,7 +103,7 @@ test.describe("Magic edit", () => {
 		await popover(page).locator("input").fill("square it");
 		await popover(page).locator("input").press("Enter");
 		await expect(status(page)).toContainText("Done.");
-		await expect.poll(() => noteText(page)).toContain("$$\\left(\n\\int_0^1 f(x)\\,dx\n\\right)^2$$");
+		await expect.poll(() => noteText(page)).toContain("$$\n\\left(\n\\int_0^1 f(x)\\,dx\n\\right)^2\n$$");
 		await page.keyboard.press("Escape");
 		await expect(popover(page)).toHaveCount(0);
 	});
@@ -114,6 +114,16 @@ test.describe("Magic edit", () => {
 		await popover(page).locator("input").fill("square it");
 		await popover(page).locator("input").press("Enter");
 		await expect(status(page)).toContainText("This scanner can't do Magic edit.");
+	});
+
+	test("#66: says when a self-hosted scanner can't do Magic edit", async ({ page }) => {
+		// Nothing answers on this port, like a LaTeX-OCR scanner that is off or has no /edit.
+		await setSettings(page, { useLocalInference: true, localInferenceUrl: "http://127.0.0.1:9" });
+		await openMagicEdit(page);
+		await popover(page).locator("input").fill("square it");
+		await popover(page).locator("input").press("Enter");
+		await expect(status(page)).toContainText("Your self-hosted scanner (http://127.0.0.1:9) can't do Magic edit.");
+		await expect(status(page)).toContainText("Turn off Self-hosted scanner");
 	});
 
 	test("passes the server's message on when the edit fails", async ({ page }) => {

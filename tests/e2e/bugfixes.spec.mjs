@@ -1,5 +1,5 @@
-// Regression tests for the bugs reported in issues #12, #13, #18, #19, #21, #22, #23, #24 and #25,
-// and the option asked for in #27.
+// Regression tests for the bugs reported in issues #12, #13, #18, #19, #21, #22, #23, #24, #25,
+// #91, #92 and #93, and the option asked for in #27.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -235,5 +235,105 @@ test.describe("reported bugs in 2.0", () => {
 
 		await setCursor("Plain paragraph", 0);
 		await expect(page.locator(".cm-content math-field")).toHaveCount(0);
+	});
+
+});
+
+test.describe("reported bugs in 2.9", () => {
+	test("#93: a formula with \\ line breaks shows its lines and is saved as it was written", async ({ page }) => {
+		const note = "# Lines\n\n$$\nI = \\int e^x dx\n\\\\\n2I = e^x\n\\\\\\\\\nI = \\frac{e^x}{2} + C\n$$\n\nAfter the formula.\n";
+		await page.evaluate((text) => {
+			window.app.workspace.activeEditor.editor.setValue(text);
+			return true;
+		}, note);
+		const field = blockField(page);
+		await expect(field).toHaveJSProperty("value", "\\displaylines{I=\\int e^{x}dx\\\\ 2I=e^{x}\\\\ \\\\ I=\\frac{e^x}{2}+C}");
+		// No red unknown-command boxes.
+		await expect(field.locator(".ML__error")).toHaveCount(0);
+
+		// Enter adds one line each time.
+		await focusField(field);
+		await page.keyboard.press("End");
+		await page.keyboard.press("Enter");
+		await page.keyboard.type("y=1", { delay: 40 });
+		await page.keyboard.press("Enter");
+		await page.keyboard.type("y=2", { delay: 40 });
+		await expect(field).toHaveJSProperty("value", "\\displaylines{I=\\int e^{x}dx\\\\ 2I=e^{x}\\\\ \\\\ I=\\frac{e^x}{2}+C\\\\ y=1\\\\ y=2}");
+
+		// The note keeps plain \\ breaks, one line each, and no \displaylines.
+		await page.locator(".cm-content").getByText("After the formula.").click();
+		await expect.poll(() => noteText(page)).toBe(
+			"# Lines\n\n$$\nI=\\int e^{x}dx \\\\\n2I=e^{x} \\\\\n\\\\\nI=\\frac{e^x}{2}+C \\\\\ny=1 \\\\\ny=2\n$$\n\nAfter the formula.\n"
+		);
+	});
+
+	test("#93: the editor window shows a formula's lines and saves them as they were", async ({ page }) => {
+		await page.evaluate(() => {
+			const editor = window.app.workspace.activeEditor.editor;
+			editor.setValue("# Lines\n\n$$\na = b \\\\\nc = d\n$$\n\nAfter the formula.\n");
+			editor.setCursor({ line: 3, ch: 1 });
+			return true;
+		});
+		await runCommand(page, "mathlive:open-modal");
+		await waitForModalField(page);
+		await expect(modalField(page)).toHaveJSProperty("value", "\\displaylines{a=b\\\\ c=d}");
+		await page.keyboard.press("End");
+		await page.keyboard.type("+1", { delay: 40 });
+		await page.keyboard.press("Control+Enter");
+		await expect(modalField(page)).toHaveCount(0);
+		await expect.poll(() => noteText(page)).toBe("# Lines\n\n$$\na=b \\\\\nc=d+1\n$$\n\nAfter the formula.\n");
+	});
+
+	test("#93: Enter in a one-line formula starts a second line", async ({ page }) => {
+		const field = blockField(page);
+		await focusField(field);
+		await page.keyboard.press("End");
+		await page.keyboard.press("Enter");
+		await page.keyboard.type("a", { delay: 40 });
+		await page.keyboard.press("Enter");
+		await page.keyboard.type("b", { delay: 40 });
+		await expect(field).toHaveJSProperty("value", "\\displaylines{\\int_0^1f(x)\\,dx\\\\ a\\\\ b}");
+		await page.locator(".cm-content").getByText("Plain paragraph").click();
+		await expect.poll(() => noteText(page)).toContain("$$\n\\int_0^1f(x)\\,dx \\\\\na \\\\\nb\n$$");
+	});
+
+	test("#92: undo and redo follow the letters on a German keyboard", async ({ page }) => {
+		const field = blockField(page);
+		await focusField(field);
+		await page.keyboard.press("End");
+		await page.keyboard.type("+q", { delay: 40 });
+		await expect(field).toHaveJSProperty("value", "\\int_0^1f(x)\\,dx+q");
+
+		// On a German keyboard Z and Y swap places: Ctrl+Z is the key a US keyboard calls Y.
+		const cdp = await page.context().newCDPSession(page);
+		const press = async (key, code, keyCode) => {
+			for (const type of ["rawKeyDown", "keyUp"]) {
+				await cdp.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, modifiers: 2 });
+			}
+		};
+		await press("z", "KeyY", 90);
+		await expect(field).toHaveJSProperty("value", "\\int_0^1f(x)\\,dx+");
+		await press("y", "KeyZ", 89);
+		await expect(field).toHaveJSProperty("value", "\\int_0^1f(x)\\,dx+q");
+		await cdp.detach();
+
+		// A US keyboard works as before.
+		await page.keyboard.press("Control+z");
+		await expect(field).toHaveJSProperty("value", "\\int_0^1f(x)\\,dx+");
+	});
+
+	test("#91: formulas in a table stay visible", async ({ page }) => {
+		await page.evaluate(() => {
+			const editor = window.app.workspace.activeEditor.editor;
+			editor.setValue("# Table\n\n| a | b |\n|---|---|\n| $x^2$ | text |\n\nAfter $y$ the table.\n");
+			editor.setCursor({ line: 6, ch: 0 });
+			return true;
+		});
+		const formula = page.locator(".cm-table-widget .math .MathJax");
+		await expect(formula).toBeVisible();
+		// Also after editing a cell and leaving it.
+		await page.locator(".cm-table-widget td").nth(1).click();
+		await page.locator(".cm-content").getByText("the table.").click();
+		await expect(formula).toBeVisible();
 	});
 });
