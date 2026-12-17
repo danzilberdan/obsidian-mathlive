@@ -273,6 +273,7 @@ test.describe("formulas in the note", () => {
 			"Scan clipboard image",
 			"Scan from screen",
 			"Draw formula",
+			"Make it full-line math",
 			"What MathLive can do",
 			"Help: how to…",
 			"Connect",
@@ -326,7 +327,7 @@ test.describe("formulas in the note", () => {
 		await openWidgetMenu(page, inlineWidget(page, 0));
 		await expect(menuItem(page, "What MathLive can do")).toBeVisible();
 		await expect(menuItem(page, "Connect")).toHaveCount(0);
-		await expect(page.locator(".menu .menu-item")).toHaveCount(7);
+		await expect(page.locator(".menu .menu-item")).toHaveCount(8);
 	});
 
 	test("block formulas show AI fill and Expand inside the input, after its keyboard and menu buttons", async ({ page }) => {

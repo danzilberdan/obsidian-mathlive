@@ -32,6 +32,8 @@ const QUESTIONS = [
 	["make a table", ["table", "matrix"]],
 	["horizontal line in a table", ["table"]],
 	["hline", ["table"]],
+	["convert inline math to display math", ["inline-full-line"]],
+	["put a formula on its own line", ["inline-full-line"]],
 	["synthetic division", ["table"]],
 	["tabular integration by parts", ["table"]],
 	["integral", ["integral", "#large-operators"]],

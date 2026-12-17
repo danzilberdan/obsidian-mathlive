@@ -148,6 +148,12 @@
 			"keywords": "table array hline horizontal line vertical line rule border synthetic division tabular integration by parts di method"
 		},
 		{
+			"id": "inline-full-line",
+			"title": "Switch a formula between inline and full-line",
+			"answer": "Click ✨ next to the formula and pick Make it full-line math or Make it inline math. MathLive changes the $ or $$ around it and keeps your edits.",
+			"keywords": "convert switch change inline full-line display block own line dollar signs $$ centered"
+		},
+		{
 			"id": "multiline",
 			"title": "Write several lines or align equations",
 			"answer": "In a full-line formula, press Enter for a new line. MathLive keeps the lines in one aligned block.",
