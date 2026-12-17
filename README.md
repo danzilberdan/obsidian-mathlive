@@ -35,6 +35,7 @@ MathLive replaces the LaTeX in your notes with a visual math editor. Click a for
 - **Draw a formula.** Write it by hand on a drawing pad, or pair your phone or tablet once with a QR code and draw on it any time: what you draw goes into the formula you have open. You see the formula as you draw. Uses the MathLive cloud scanner.
 - **Turn PDFs into notes.** Convert lecture slides, papers or scanned handwritten notes into a Markdown note, with every formula as editable LaTeX. Uses the MathLive cloud scanner.
 - **Magic edit.** Pick Magic edit in ✨ AI fill, next to a formula or in the editor window, and type or say what to change, like "square the denominator" or "make it a cube root". An AI rewrites the formula, and Undo puts it back. Uses the MathLive cloud scanner.
+- **Tables with lines.** Right-click a formula and pick **Insert array…** to set the columns and their lines, or **Insert table** for synthetic division or tabular integration by parts. Type `\hline` in a row, or right-click the row, to add a horizontal line.
 - **Quick Latex shorthands.** Type `al` and Space for `\alpha`, `sq` for a square root, or your own shorthands, in the visual editor and in typed LaTeX. Imports your Quick Latex shortcuts and works alongside Latex Suite.
 - **Works on phones and tablets.** The same editor and math keyboard run in Obsidian for iOS and Android. Scan a formula from a photo, either a new one from the camera or one from your library, or scan an image that is already in your note.
 - **Stays out of the way.** Each formula has two small buttons: ✨ AI fill (with Magic edit) and ⤢ Expand. Everything is still plain LaTeX in your Markdown files.
@@ -56,6 +57,8 @@ Or open [MathLive in Obsidian](https://obsidian.md/plugins?id=mathlive) directly
 ## Getting started
 
 **Edit a formula in your note.** Write `$x^2$` or a `$$` block in Live Preview and click it. Type to edit, use the arrow keys to move in and out of the formula, click ✨ to fill it in from a screenshot, or ⤢ to expand it into the editor window. ✨ also opens the guide, which shows everything MathLive can do.
+
+**Switch a formula between inline and full-line.** Click ✨ next to it and pick **Make it full-line math** or **Make it inline math**. Your edits come along.
 
 **Use the editor window.** Open the command palette (`Ctrl/Cmd + P`) and run **MathLive: Add inline math** or **MathLive: Add full-line math**. If you selected a formula first, the editor window opens with it. Click **Insert** or press `Ctrl/Cmd + Enter` to put it in your note.
 

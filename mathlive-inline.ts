@@ -126,7 +126,9 @@ class MathLiveWidget extends WidgetType {
 	updateDOM(dom: HTMLElement): boolean {
 		const wrapper = dom as HTMLDivElement;
 		const mfe = wrapper.getElementsByTagName("math-field")[0] as MathfieldElement | undefined;
-		if (!mfe) {
+		// A formula that changed between inline and full-line gets a new widget, so its buttons and
+		// handlers match its kind.
+		if (!mfe || wrapper.classList.contains("inline") !== this.isInline) {
 			return false;
 		}
 
@@ -278,6 +280,41 @@ class MathLiveWidget extends WidgetType {
 			});
 		};
 
+		// Turns an inline formula into a full-line one, or back. The ✨ menu holds it, so every
+		// formula keeps three buttons.
+		const convertFormula = () => {
+			const delimiter = this.isInline ? 1 : 2;
+			const from = Number.parseInt(mfe.dataset.from ?? "", 10) - delimiter;
+			const to = Number.parseInt(mfe.dataset.to ?? "", 10) + delimiter;
+			if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to > view.state.doc.length) {
+				return;
+			}
+			const latex = toMathJaxLatex(mfe.value).trim();
+			let insert: string;
+			let cursor = from;
+			if (this.isInline) {
+				// A full-line formula gets its own lines, with a blank line around it.
+				const before = view.state.sliceDoc(Math.max(0, from - 2), from);
+				const after = view.state.sliceDoc(to, Math.min(view.state.doc.length, to + 2));
+				const leading = before ? "\n".repeat(2 - (before.match(/\n*$/)?.[0].length ?? 0)) : "";
+				const trailing = after ? "\n".repeat(2 - (after.match(/^\n*/)?.[0].length ?? 0)) : "";
+				insert = `${leading}$$\n${latex}\n$$${trailing}`;
+				cursor += leading.length;
+			} else {
+				insert = `$${inlineMathLatex(latex) || "{}"}$`;
+			}
+			// The replacement also saves edits that wait for the formula to lose focus, so that save
+			// must not write to the old range afterwards.
+			mfe.dataset.hasUnsavedChanges = "false";
+			view.dispatch({
+				changes: { from, to, insert },
+				selection: EditorSelection.cursor(cursor),
+				userEvent: "input",
+				scrollIntoView: true,
+			});
+			view.focus();
+		};
+
 		// Three buttons after each formula: ✨ fills it in or changes it with AI and holds the other
 		// actions, Expand opens the editor window, and ? opens the help. On full-line formulas they sit inside the
 		// input, beside MathLive's keyboard and ☰ buttons.
@@ -304,7 +341,7 @@ class MathLiveWidget extends WidgetType {
 		aiButton.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
-			this.showMenu(aiButton, magicEdit, scanClipboardImage, CAN_SCAN_SCREEN ? scanScreenArea : scanPhoto, drawFormula, findFormula);
+			this.showMenu(aiButton, magicEdit, scanClipboardImage, CAN_SCAN_SCREEN ? scanScreenArea : scanPhoto, drawFormula, findFormula, convertFormula);
 		});
 		const expandButton = addButton("obsidian-mathlive-widget-expand-button", "maximize-2", "Expand");
 		expandButton.addEventListener("click", (event) => {
@@ -462,7 +499,8 @@ class MathLiveWidget extends WidgetType {
 		scanClipboardImage: () => void,
 		scanScreenOrPhoto: () => void,
 		drawFormula: () => void,
-		findFormula: () => void
+		findFormula: () => void,
+		convertFormula: () => void
 	) {
 		const accountItem = this.hooks.accountAction();
 		const menu = new Menu();
@@ -477,6 +515,11 @@ class MathLiveWidget extends WidgetType {
 				: item.setTitle("Scan a photo").setIcon("camera").onClick(scanScreenOrPhoto)
 		);
 		menu.addItem((item) => item.setTitle("Draw formula").setIcon("pencil-line").onClick(drawFormula));
+		menu.addItem((item) =>
+			this.isInline
+				? item.setTitle("Make it full-line math").setIcon("panel-top").onClick(convertFormula)
+				: item.setTitle("Make it inline math").setIcon("text-cursor-input").onClick(convertFormula)
+		);
 		menu.addSeparator();
 		menu.addItem((item) =>
 			item.setTitle("What MathLive can do").setIcon("compass").onClick(() => this.hooks.openGuide())
@@ -640,7 +683,24 @@ function enterMathLiveOnArrow(getSettings: () => PluginSettings): Extension {
 	);
 }
 
-function isEscapedDollar(text: string, index: number): boolean {
+// Inline math must fit on one source line. TeX comments go before the lines are joined, so a
+// comment can't swallow the rest of the formula or its closing dollar sign.
+function inlineMathLatex(latex: string): string {
+	return latex
+		.split(/\r?\n/)
+		.map((line) => {
+			for (let index = 0; index < line.length; index += 1) {
+				if (line[index] === "%" && !isEscaped(line, index)) {
+					return line.slice(0, index);
+				}
+			}
+			return line;
+		})
+		.join(" ")
+		.trim();
+}
+
+function isEscaped(text: string, index: number): boolean {
 	let backslashCount = 0;
 	for (let cursor = index - 1; cursor >= 0 && text[cursor] === "\\"; cursor -= 1) {
 		backslashCount += 1;
@@ -720,7 +780,7 @@ function collectMathRangesFromDoc(source: string): MathRange[] {
 	let blockStart: number | null = null;
 
 	for (let index = 0; index < doc.length; ) {
-		if (doc[index] !== "$" || isEscapedDollar(doc, index)) {
+		if (doc[index] !== "$" || isEscaped(doc, index)) {
 			index += 1;
 			continue;
 		}

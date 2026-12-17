@@ -1,4 +1,5 @@
 import type { MathfieldElement } from "mathlive";
+import { addTableMenuItems } from "./table-menu";
 import { type App, type Menu, Notice, Platform, requestUrl, setIcon } from "obsidian";
 import { FONT_FILES } from "./mathlive-fonts";
 import { DEFAULT_SETTINGS, type PluginSettings } from "./settings";
@@ -14,6 +15,7 @@ const loadScreenCapture = () => import(/* webpackMode: "eager" */ "./screen-capt
 
 type MathfieldElementCtor = typeof import("mathlive")["MathfieldElement"];
 let mathfieldElementCtor: MathfieldElementCtor | null = null;
+let convertLatexToMarkup: typeof import("mathlive")["convertLatexToMarkup"];
 let mathliveLoadPromise: Promise<MathfieldElementCtor> | null = null;
 const fontDocuments = new WeakSet<Document>();
 
@@ -76,6 +78,7 @@ async function loadMathfieldElement(): Promise<MathfieldElementCtor> {
 		)
 			.then((mathliveModule) => {
 				mathfieldElementCtor = mathliveModule.MathfieldElement;
+				convertLatexToMarkup = mathliveModule.convertLatexToMarkup;
 				return mathfieldElementCtor;
 			})
 			.finally(() => {
@@ -426,6 +429,54 @@ export function styleVirtualKeyboardInPopout() {
 	}
 }
 
+// MathLive descends into matrix cells and scripts even when the click is at an outer edge.
+// Run after its pointer handler so bounds are fresh, and only correct unmodified mouse clicks.
+function placeCursorAtCompoundBoundary(mfe: MathfieldElement, event: PointerEvent) {
+	if (event.pointerType !== "mouse" || event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+		return;
+	}
+	// Most clicks land in formulas with no matrix or script: skip measuring them.
+	if (!/\\begin\{|[_^]/.test(mfe.value)) {
+		return;
+	}
+	const entries = Array.from({ length: mfe.lastOffset + 1 }, (_, offset) => ({
+		offset, ...mfe.getElementInfo(offset),
+	}));
+	const tolerance = Math.min(8, Number.parseFloat(mfe.win.getComputedStyle(mfe).fontSize) / 4);
+	for (const entry of entries) {
+		const matrix = /^\\begin\{(?:[bBpPvV]?matrix|smallmatrix)\}/.test(entry.latex ?? "");
+		const script = /^[_^]/.test(entry.latex ?? "");
+		if ((!matrix && !script) || entry.depth === undefined) {
+			continue;
+		}
+		let before = entry.offset - 1;
+		while (before >= 0 && (entries[before].depth ?? -1) > entry.depth) {
+			before -= 1;
+		}
+		const children = entries.slice(before + 1, entry.offset).filter((child) => child.bounds && child.bounds.width > 0 && child.latex);
+		if (children.length === 0) {
+			continue;
+		}
+		const left = Math.min(...children.map((child) => child.bounds!.left));
+		const right = Math.max(...children.map((child) => child.bounds!.right));
+		const bounds = matrix ? entry.bounds : entries[before]?.bounds;
+		if (!bounds || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+			continue;
+		}
+		if (matrix && event.clientX >= bounds.left - tolerance && event.clientX < left - 1) {
+			mfe.focus();
+			mfe.position = before;
+			return;
+		}
+		const rightEdge = matrix ? bounds.right : right;
+		if (event.clientX > right + 1 && event.clientX <= rightEdge + tolerance) {
+			mfe.focus();
+			mfe.position = entry.offset;
+			return;
+		}
+	}
+}
+
 // On phones and tablets a tap on the math keyboard, above all on its 123 / abc / αβγ tabs, could
 // take the focus from the formula, so the next key went nowhere. The keyboard's taps are watched in
 // every window a formula is edited in, and a formula that loses the focus during one takes it back.
@@ -528,6 +579,7 @@ export function createMathfield(config: MathfieldConfig): MathfieldElement {
 	const mfe = new mathfieldElementCtor();
 	// styles.css targets this class, since the scorecard's CSS check rejects the math-field type selector.
 	mfe.addClass("mathlive-field");
+	mfe.addEventListener("pointerdown", (event) => placeCursorAtCompoundBoundary(mfe, event));
 	if (config.id) {
 		mfe.id = config.id;
 	}
@@ -535,11 +587,67 @@ export function createMathfield(config: MathfieldConfig): MathfieldElement {
 	mfe.value = config.initialValue;
 	mfe.addEventListener("mount", () => {
 		styleMathfieldInPopout(mfe);
+		addTableMenuItems(mfe);
 		if (!config.inline && !config.id) {
 			keepTogglesInRow(mfe);
 		}
+		if (mfe.shadowRoot && !mfe.shadowRoot.querySelector(".mathlive-wide-accents")) {
+			const style = createEl("style", { cls: "mathlive-wide-accents" });
+			// MathLive centers a zero-width SVG box as if it were a fixed-width accent.
+			// That margin shrinks and shifts the stretchy SVG's containing block.
+			style.textContent = `.ML__vlist > .ML__center:has(> span > span > .ML__stretchy > svg[preserveAspectRatio="none"]) {
+				margin-left: 0 !important;
+			}
+			/* An already accented base carries its own horizontal correction. Center
+			   the next fixed-width accent without applying that correction again. */
+			.ML__vlist:has(> span:first-child :is(.ML__accent-body, .ML__stretchy)) > .ML__center:has(> .ML__accent-body) {
+				margin-left: 0 !important;
+			}`;
+			mfe.shadowRoot.append(style);
+		}
+		mfe.menuItems = mfe.menuItems.map((item) => {
+			if (!("submenu" in item) || !("id" in item) || item.id !== "accent") {
+				return item;
+			}
+			const accents = [["hat", "Hat"], ["tilde", "Tilde"]].map(([command, name]) => {
+				// Selection offsets count math atoms, so a command such as \alpha is one symbol.
+				const accentCommand = () => mfe.selection.ranges.some(([from, to]) => Math.abs(to - from) > 1)
+					? `wide${command}` : command;
+				return {
+					id: `accent-${command}`,
+					class: "ML__center-menu",
+					ariaLabel: name,
+					tooltip: () => `\\${accentCommand()}`,
+					label: () => convertLatexToMarkup(`\\${accentCommand()}{${mfe.getValue(mfe.selection, "latex") || "x"}}`),
+					onMenuSelect: () => mfe.insert(`\\${accentCommand()}{#@}`, { selectionMode: "item" }),
+				};
+			});
+			return {
+				...item,
+				submenu: [
+					...accents.filter((accent) => !item.submenu.some((entry) => "id" in entry && entry.id === accent.id)),
+					...item.submenu,
+				],
+			};
+		});
 	});
 	closeMenuFromOutside(mfe);
+	mfe.addEventListener("keydown", (event: KeyboardEvent) => {
+		if (event.key !== "Backspace" || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing || mfe.readOnly || !mfe.selectionIsCollapsed) {
+			return;
+		}
+		const replacement = accentLayerAtCursor(mfe);
+		if (!replacement) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		// A selection command separates undo steps. Expand that selection to the whole
+		// outer accent before replacing it through MathLive's normal insertion API.
+		mfe.executeCommand("extendSelectionBackward");
+		mfe.selection = { ranges: [replacement.range] };
+		mfe.insert(replacement.latex, { selectionMode: "after" });
+	}, { capture: true });
 	attachShorthands(mfe);
 	keepFocusOnKeyboardTaps(mfe);
 	useTypedLettersForShortcuts(mfe);
@@ -579,6 +687,55 @@ export function createMathfield(config: MathfieldConfig): MathfieldElement {
 	}
 
 	return mfe;
+}
+
+function accentLayerAtCursor(mfe: MathfieldElement): { range: [number, number]; latex: string } | undefined {
+	// Read only the offsets this walk visits: getElementInfo measures the layout, so reading
+	// every offset of a long formula on each Backspace would be slow.
+	const cache = new Map<number, ReturnType<MathfieldElement["getElementInfo"]>>();
+	const info = (offset: number) => {
+		if (offset < 0 || offset > mfe.lastOffset) {
+			return undefined;
+		}
+		if (!cache.has(offset)) {
+			cache.set(offset, mfe.getElementInfo(offset));
+		}
+		return cache.get(offset);
+	};
+	let replacement: { range: [number, number]; latex: string } | undefined;
+	// Children precede their parent in MathLive's offsets. Follow only the right edge
+	// up the tree, keeping the outermost accent; editing inside a wide accent stays normal.
+	for (let offset = mfe.position; offset <= mfe.lastOffset; offset++) {
+		const entry = info(offset);
+		if (!entry || (offset > mfe.position && (entry.depth ?? 0) >= (info(offset - 1)?.depth ?? 0))) {
+			break;
+		}
+		const latex = entry.latex ?? "";
+		const command = /^\\(?:hat|widehat|tilde|widetilde|vec|dot|ddot|dddot|ddddot|bar|overline|underline|acute|grave|breve|check|mathring|ring|overrightarrow|overleftarrow|overleftrightarrow|overgroup|undergroup|overbrace|underbrace)\s*\{/.exec(latex);
+		if (!command) {
+			continue;
+		}
+		let nesting = 1;
+		let end = command[0].length;
+		for (; end < latex.length; end++) {
+			if (latex[end] === "\\") {
+				end++;
+			} else if (latex[end] === "{") {
+				nesting++;
+			} else if (latex[end] === "}" && --nesting === 0) {
+				break;
+			}
+		}
+		if (nesting !== 0) {
+			continue;
+		}
+		let before = offset - 1;
+		while (before > 0 && (info(before)?.depth ?? 0) > (entry.depth ?? 0)) {
+			before--;
+		}
+		replacement = { range: [before, offset], latex: latex.slice(command[0].length, end) + latex.slice(end + 1) };
+	}
+	return replacement;
 }
 
 // MathLive puts an open ☰ or right-click menu inside a clear layer over the window, and removes
