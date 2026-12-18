@@ -900,6 +900,10 @@ type SettingSection = {
 
 const SETTINGS_INTRO = "MathLive has two features: a visual formula editor, which is free and works offline, and an image scanner that turns a formula screenshot into LaTeX.";
 
+// Plain links: nothing is sent or loaded until the user clicks one.
+const FEEDBACK_URL = `mailto:hello@danz.blog?subject=${encodeURIComponent("MathLive feedback")}`;
+const BUG_REPORT_URL = "https://github.com/danzilberdan/obsidian-mathlive/issues/new/choose";
+
 type BooleanSettingKey = {
 	[K in keyof PluginSettings]: PluginSettings[K] extends boolean ? K : never;
 }[keyof PluginSettings];
@@ -1218,7 +1222,32 @@ export class MathliveSettingTab extends PluginSettingTab {
 				},
 			],
 		},
+		{
+			heading: "Feedback & support",
+			rows: [
+				{
+					name: "Send feedback",
+					desc: "Questions, ideas or something that isn't working? Write to the developer. This opens your email app, and nothing is sent until you send the email yourself.",
+					addControl: setting => this.addLink(setting, "Email the developer", FEEDBACK_URL),
+				},
+				{
+					name: "Report a bug",
+					desc: "Open an issue on GitHub with the steps that cause the problem. This opens in your browser.",
+					addControl: setting => this.addLink(setting, "Open an issue", BUG_REPORT_URL),
+				},
+			],
+		},
 	];
+  }
+
+  // A link the user clicks to open their email app or browser.
+  private addLink(setting: Setting, text: string, href: string) {
+	setting.controlEl.createEl("a", {
+		cls: "mathlive-settings-link",
+		text,
+		href,
+		attr: { target: "_blank", rel: "noopener" },
+	});
   }
 
   // display() keeps its own account container; the declarative tab redraws through update().
