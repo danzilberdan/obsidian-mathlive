@@ -135,15 +135,7 @@ The self-hosted scanner uses `http://localhost:8502` unless you set another addr
 
 ## Pricing
 
-The editor is free. You only pay for the cloud scanner, and only if you want more than the free credits.
-
-| Plan | Price | What you get |
-| --- | --- | --- |
-| Free | $0 | Full visual editor and math keyboard, formula search with no account, 3 trial credits, then 10 free credits per account topped up to 5 each month. Unlimited scanning with your own self-hosted server. |
-| Yearly | $39/year | Unlimited scans, drawings and Magic edits (fair use, about 20 requests/minute), plus 500 PDF pages/month converted to notes. |
-| Lifetime | $69 once | Unlimited scans, drawings and Magic edits for life, plus 300 PDF pages/month. |
-
-Each scan, drawn formula, Magic edit or AI-written formula uses one credit when it runs; on the free plan each PDF page uses one credit. Failed attempts and blank pages never count. Prices are in US dollars, tax/VAT added at checkout, payments processed by Polar. Current plans and checkout: [mathlive.danz.blog/pricing](https://mathlive.danz.blog/pricing).
+Free trial (3 scans, no account). Premium from $6/month or $39/year; Lifetime $69. [See plans](https://mathlive.danz.blog/pricing).
 
 ## MathLive vs Mathpix and chatbots
 
@@ -218,7 +210,7 @@ Obsidian asks plugins to state the following up front.
 
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a bug or build the plugin locally, and [SECURITY.md](SECURITY.md) to report a security issue privately. Every change runs an automated test suite in a real Obsidian app.
 
-If MathLive saves you time, a ⭐ on this repository helps other people find it, and you can [buy me a coffee](https://www.buymeacoffee.com/danzilberdan).
+If MathLive saves you time, a ⭐ on this repository helps other people find it.
 
 ## Acknowledgements
 
