@@ -218,7 +218,7 @@ Obsidian asks plugins to state the following up front.
 
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a bug or build the plugin locally, and [SECURITY.md](SECURITY.md) to report a security issue privately. Every change runs an automated test suite in a real Obsidian app.
 
-If MathLive saves you time, a ⭐ on this repository helps other people find it, and you can [buy me a coffee](https://www.buymeacoffee.com/danzilberdan).
+If MathLive saves you time, a ⭐ on this repository helps other people find it.
 
 ## Acknowledgements
 
