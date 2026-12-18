@@ -180,6 +180,7 @@ Honestly, where others win:
 | Edit only the formula at the cursor | Keep formulas drawn like the rest of the note, and show the editor only for the formula with the cursor in it |
 | Quick Latex shorthands, Your shorthands | Turn short letter codes into LaTeX when you press Space in a formula; import them from Quick Latex |
 | Shorthands in typed LaTeX | Also expand shorthands in LaTeX typed between `$` signs (Automatic: only when Quick Latex and Latex Suite are off) |
+| Send feedback, Report a bug (Feedback & support) | Email the developer or open a GitHub issue; these are plain links that open only when you click them |
 
 ## Disclosures
 
