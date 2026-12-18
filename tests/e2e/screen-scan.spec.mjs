@@ -76,6 +76,28 @@ test.describe("scanning a formula from the screen", () => {
 		expect(scanner.requests[0].pngSize).toEqual(size);
 	});
 
+	test("with no note open, the command makes one instead of dead-ending", async ({ page, scanner }) => {
+		await page.evaluate(() => {
+			for (const leaf of window.app.workspace.getLeavesOfType("markdown")) {
+				leaf.detach();
+			}
+			return true;
+		});
+		await runCommand(page, "mathlive:scan-screen-area");
+		await dragBox(page, { x: 400, y: 200 }, { x: 600, y: 280 });
+
+		await expect(notices(page).filter({ hasText: "Scanned formula added to the note" })).toBeVisible();
+		await expect.poll(() => noteText(page)).toContain(SCANNED_LATEX);
+		expect(scanner.requests).toHaveLength(1);
+		await page.evaluate(async () => {
+			const file = window.app.vault.getAbstractFileByPath("Untitled.md");
+			if (file) {
+				await window.app.vault.delete(file);
+			}
+			return true;
+		});
+	});
+
 	test("in a line of text the scan goes in as inline math", async ({ page }) => {
 		// After "Plain paragraph".
 		await setCursor(page, 8, 15);

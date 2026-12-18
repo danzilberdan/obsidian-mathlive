@@ -1008,7 +1008,7 @@ export function scannerAddress(settings: PluginSettings): string {
 }
 
 // Where a scanned image came from, so the scan log can tell how people scan.
-export type ImageSource = "clipboard" | "screen" | "photo" | "note-image" | "drawing";
+export type ImageSource = "clipboard" | "screen" | "photo" | "note-image" | "drawing" | "sample";
 
 // What kind of device asks, so the scan log can count scans from phones and tablets. Only the
 // MathLive scanner gets it, never a self-hosted one.

@@ -32,6 +32,8 @@ export interface PluginSettings {
 	trialConnectPromptShown: boolean;
 	// The 1-trial-credit-left notice shows once, ever.
 	trialLowNoticeShown: boolean;
+	// The guided first-scan window after connecting shows once, ever.
+	guidedFirstScanShown: boolean;
 	// The tip pointing at help shows once, the first time someone edits a formula.
 	helpTipShown: boolean;
 	// The phone or tablet paired for Draw formula (phone-link.ts), until unpaired.
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	welcomeShown: false,
 	trialConnectPromptShown: false,
 	trialLowNoticeShown: false,
+	guidedFirstScanShown: false,
 	helpTipShown: false,
 	drawPairing: null,
 	cloudScannerUrl: `${MATHLIVE_ORIGIN}/ocr`,

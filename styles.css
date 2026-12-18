@@ -729,8 +729,14 @@ body.mathlive-editing-block .cm-editor .cm-table-widget .math-block .MathJax {
 .mathlive-connect-modal .mathlive-connect-detail {
   color: var(--text-muted);
 }
+
+/* The guided first scan, right after connecting. */
+.mathlive-guided-first-scan-modal .mathlive-guided-first-scan-detail {
+  color: var(--text-muted);
+}
 .mathlive-welcome-modal .setting-item,
-.mathlive-connect-modal .setting-item {
+.mathlive-connect-modal .setting-item,
+.mathlive-guided-first-scan-modal .setting-item {
   border-top: none;
 }
 
