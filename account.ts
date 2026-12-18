@@ -75,6 +75,8 @@ interface TrialReply {
 interface Connection {
 	verifier: string;
 	challenge: string;
+	// Which button started this connection, for the funnel (plugin_trial_first, ...).
+	src?: string;
 	started: number;
 	timer: number | null;
 	claiming: boolean;
@@ -178,7 +180,7 @@ export class CloudAccount {
 
 	// Opens the website to approve this device. `then` runs once connected, such as a scan that
 	// was waiting for an account.
-	async connect(then?: () => void) {
+	async connect(then?: () => void, src?: string) {
 		if (then) {
 			this.afterConnect.push(then);
 		}
@@ -190,6 +192,7 @@ export class CloudAccount {
 				started: Date.now(),
 				timer: null,
 				claiming: false,
+				src,
 			};
 			this.changed();
 		}
@@ -199,7 +202,8 @@ export class CloudAccount {
 
 	connectUrl(): string {
 		const challenge = this.connection?.challenge ?? "";
-		return this.siteUrl(`/connect?state=${challenge}&device=${encodeURIComponent(this.deviceName())}`);
+		const src = this.connection?.src ? `&src=${encodeURIComponent(this.connection.src)}` : "";
+		return this.siteUrl(`/connect?state=${challenge}&device=${encodeURIComponent(this.deviceName())}${src}`);
 	}
 
 	cancelConnect() {
@@ -247,7 +251,13 @@ export class CloudAccount {
 				url: this.scannerUrl("/connect/claim"),
 				method: "POST",
 				contentType: "application/json",
-				body: JSON.stringify({ verifier: connection.verifier }),
+				body: JSON.stringify({
+					verifier: connection.verifier,
+					// Claiming from a trial: the server moves any trial credits left to the
+					// account and links the trial to it, so conversion can be counted.
+					...(this.isTrial() ? { trialKey: this.settings.apiKey?.trim() } : {}),
+					...(connection.src ? { src: connection.src } : {}),
+				}),
 				throw: false,
 			});
 			if (response.status === 200) {
@@ -401,11 +411,28 @@ export class CloudAccount {
 			}
 			const recently = Date.now() - this.lowScansWarnedAt < LOW_CREDITS_QUIET_MS;
 			if (status.trial) {
-				if (left === 1) {
+				// The first successful scan is the moment MathLive proved itself: ask once,
+				// after the scan, never blocking it. Connecting keeps any trial credits
+				// left and adds the free account's 10.
+				if (!this.settings.trialConnectPromptShown) {
+					this.settings.trialConnectPromptShown = true;
+					if (left === 1) {
+						this.settings.trialLowNoticeShown = true;
+					}
+					void this.host.saveSettings();
+					noticeWithButton(
+						"That worked. Connect a free account to keep your credits and get 10 more — no card.",
+						"Connect",
+						() => void this.connect(undefined, "plugin_trial_first"),
+						12000
+					);
+				} else if (left === 1 && !this.settings.trialLowNoticeShown) {
+					this.settings.trialLowNoticeShown = true;
+					void this.host.saveSettings();
 					noticeWithButton(
 						`1 trial credit left. ${FREE_ACCOUNT_CREDITS}`,
 						"Connect",
-						() => void this.connect(),
+						() => void this.connect(undefined, "plugin_trial_low"),
 						10000
 					);
 				}
@@ -487,7 +514,7 @@ export class CloudAccount {
 		if (!this.usesCloud() || this.isConnected()) {
 			return undefined;
 		}
-		return { title: "Connect", run: () => void this.connect() };
+		return { title: "Connect", run: () => void this.connect(undefined, "plugin_menu") };
 	}
 
 	// What an action costs this account, like "1 credit", or "" when it costs nothing here: on an
@@ -565,7 +592,7 @@ export class CloudAccount {
 			return undefined;
 		}
 		if (!this.isConnected()) {
-			return { title: "Get 10 free credits", run: () => void this.connect() };
+			return { title: "Get 10 free credits", run: () => void this.connect(undefined, src) };
 		}
 		if (this.status && !this.status.hasUnlimitedAccess) {
 			return { title: "Upgrade", run: () => this.upgrade(src) };
@@ -599,6 +626,13 @@ export class CloudAccount {
 
 type ConnectReason = "trial_used" | "trial_unavailable" | "disconnected" | "more_pages";
 
+const CONNECT_SRC: Record<ConnectReason, string> = {
+	trial_used: "plugin_trial_out",
+	trial_unavailable: "plugin_trial_unavailable",
+	disconnected: "plugin_disconnected",
+	more_pages: "plugin_more_pages",
+};
+
 const CONNECT_TITLES: Record<ConnectReason, string> = {
 	trial_used: "Your trial credits are used up",
 	trial_unavailable: "Connect MathLive to scan",
@@ -607,7 +641,7 @@ const CONNECT_TITLES: Record<ConnectReason, string> = {
 };
 
 const CONNECT_REASONS: Record<ConnectReason, string> = {
-	trial_used: "Keep scanning with a free MathLive account.",
+	trial_used: "Keep scanning with a free MathLive account. Any trial credits you have left move to your account, on top of its 10 free credits.",
 	trial_unavailable: "Scanning needs a free MathLive account.",
 	disconnected: "This device was disconnected from your MathLive account.",
 	more_pages: "Your trial credits don't cover this PDF. A free MathLive account reads 10 more pages, one credit each.",
@@ -669,7 +703,7 @@ export class ConnectModal extends Modal {
 				button
 					.setButtonText("Connect")
 					.setCta()
-					.onClick(() => void this.account.connect(this.resume))
+					.onClick(() => void this.account.connect(this.resume, CONNECT_SRC[this.reason]))
 			);
 	}
 

@@ -58,7 +58,7 @@ export class WelcomeModal extends Modal {
 			.addButton((button) =>
 				button.setButtonText("Connect account").onClick(() => {
 					this.close();
-					void this.account.connect();
+					void this.account.connect(undefined, "plugin_welcome");
 				})
 			)
 			.addButton((button) =>

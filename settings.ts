@@ -28,6 +28,10 @@ export interface PluginSettings {
 	quickLatexImportOffered: boolean;
 	// The welcome window shows once, on a fresh install.
 	welcomeShown: boolean;
+	// The connect prompt after the first successful trial scan shows once, ever.
+	trialConnectPromptShown: boolean;
+	// The 1-trial-credit-left notice shows once, ever.
+	trialLowNoticeShown: boolean;
 	// The tip pointing at help shows once, the first time someone edits a formula.
 	helpTipShown: boolean;
 	// The phone or tablet paired for Draw formula (phone-link.ts), until unpaired.
@@ -57,6 +61,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	shorthandsInSource: "auto",
 	quickLatexImportOffered: false,
 	welcomeShown: false,
+	trialConnectPromptShown: false,
+	trialLowNoticeShown: false,
 	helpTipShown: false,
 	drawPairing: null,
 	cloudScannerUrl: `${MATHLIVE_ORIGIN}/ocr`,
