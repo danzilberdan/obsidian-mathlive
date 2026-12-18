@@ -4,7 +4,9 @@
 
 <h1>MathLive</h1>
 
-**Write math in Obsidian visually, and turn screenshots of formulas into LaTeX.**
+**Screenshot → editable equation inside Obsidian, without leaving the note.**
+
+Math OCR and a visual equation editor for LaTeX: scan screenshots, PDFs and handwriting, correct the result visually, and keep writing.
 
 [![Downloads](https://img.shields.io/badge/dynamic/json?logo=obsidian&logoColor=white&color=7c3aed&label=downloads&query=%24%5B%22mathlive%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2FHEAD%2Fcommunity-plugin-stats.json)](https://community.obsidian.md/plugins/mathlive)
 [![GitHub stars](https://img.shields.io/github/stars/danzilberdan/obsidian-mathlive?style=flat&logo=github&color=f5c518)](https://github.com/danzilberdan/obsidian-mathlive/stargazers)
@@ -12,7 +14,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/danzilberdan/obsidian-mathlive/ci.yml?branch=master&label=tests)](https://github.com/danzilberdan/obsidian-mathlive/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/danzilberdan/obsidian-mathlive?color=blue)](LICENSE)
 
-[**Install in Obsidian**](https://obsidian.md/plugins?id=mathlive) · [Website](https://mathlive.danz.blog) · [Report a bug](https://github.com/danzilberdan/obsidian-mathlive/issues/new/choose)
+[**Install in Obsidian**](https://obsidian.md/plugins?id=mathlive) · [Website](https://mathlive.danz.blog) · [Pricing](https://mathlive.danz.blog/pricing) · [Report a bug](https://github.com/danzilberdan/obsidian-mathlive/issues/new/choose)
 
 </div>
 
@@ -23,7 +25,16 @@
   </picture>
 </p>
 
-MathLive replaces the LaTeX in your notes with a visual math editor. Click a formula to edit it like you would in a word processor, open a larger editor window with an on-screen math keyboard, or draw a box around a formula in a PDF or slide and scan it straight into your note.
+MathLive is a math OCR scanner and visual equation editor for Obsidian. Draw a box around a formula in a PDF, slide or screenshot, scan handwriting from a photo or drawing pad, or find a formula by name — MathLive turns it into editable LaTeX in your note, as inline `$...$` or block `$$...$$` math. Then click any formula to correct it visually, like in a word processor, without memorising LaTeX commands. Everything stays plain LaTeX in your Markdown files: turn MathLive off and your notes look exactly the same.
+
+> **Free editor, optional paid cloud.** The visual editor, math keyboard and formula search are free and need no account. Cloud scanning, handwriting recognition, Magic edit and PDF-to-notes run on MathLive's servers: you get 3 trial credits with no account, then 10 free credits when you connect an account and a top-up to 5 free credits each month. Unlimited cloud use is **$39/year** or **$69 once** for Lifetime (see [Pricing](#pricing)). Scanning with your own self-hosted server is free. Full payment, account, network and data disclosures are under [Disclosures](#disclosures) below.
+
+## Why MathLive
+
+- **Convert → correct → keep writing.** Scan a screenshot, PDF formula, photo or handwritten equation, fix anything the OCR got wrong in the visual editor, and continue in the same note — no copy-paste round-trip through a chat window or a separate app.
+- **Obsidian-correct LaTeX.** Results land as `$...$` inline or `$$...$$` block math in your Markdown, ready to edit, search and sync like the rest of your vault.
+- **No LaTeX to memorise.** Edit formulas visually with a math keyboard, shorthands, tables and matrices, or find a formula by name or description and insert it in a click.
+- **Works with your typing setup.** Quick Latex shorthands import, and MathLive works alongside Latex Suite instead of fighting it.
 
 ## Features
 
@@ -55,6 +66,8 @@ MathLive replaces the LaTeX in your notes with a visual math editor. Click a for
 Or open [MathLive in Obsidian](https://obsidian.md/plugins?id=mathlive) directly. MathLive works in Obsidian 1.1.0 or newer, on desktop and on mobile (iPhone, iPad and Android).
 
 ## Getting started
+
+**Your first scan (no account needed).** Open a PDF, slide or web page next to your note, put the cursor where the formula should go, click ✨ in the left ribbon and pick **Scan formula from screen**, then drag a box around the formula. Or copy a screenshot of a formula, add a `$$` block in your note, click it, and pick **Scan clipboard image** from its ✨ menu. Your first 3 cloud scans are trial credits, no sign-in required. The result lands in your note as editable LaTeX; click it to fix anything visually. After the trial, click **Connect** in **Settings → MathLive** and sign in with Google to get 10 free credits, topped up to 5 every month.
 
 **Edit a formula in your note.** Write `$x^2$` or a `$$` block in Live Preview and click it. Type to edit, use the arrow keys to move in and out of the formula, click ✨ to fill it in from a screenshot, or ⤢ to expand it into the editor window. ✨ also opens the guide, which shows everything MathLive can do.
 
@@ -119,6 +132,46 @@ You can scan with either of these:
 | Best for | Most people | People already comfortable running local services |
 
 The self-hosted scanner uses `http://localhost:8502` unless you set another address in **Self-hosted scanner address**.
+
+## Pricing
+
+The editor is free. You only pay for the cloud scanner, and only if you want more than the free credits.
+
+| Plan | Price | What you get |
+| --- | --- | --- |
+| Free | $0 | Full visual editor and math keyboard, formula search with no account, 3 trial credits, then 10 free credits per account topped up to 5 each month. Unlimited scanning with your own self-hosted server. |
+| Yearly | $39/year | Unlimited scans, drawings and Magic edits (fair use, about 20 requests/minute), plus 500 PDF pages/month converted to notes. |
+| Lifetime | $69 once | Unlimited scans, drawings and Magic edits for life, plus 300 PDF pages/month. |
+
+Each scan, drawn formula, Magic edit or AI-written formula uses one credit when it runs; on the free plan each PDF page uses one credit. Failed attempts and blank pages never count. Prices are in US dollars, tax/VAT added at checkout, payments processed by Polar. Current plans and checkout: [mathlive.danz.blog/pricing](https://mathlive.danz.blog/pricing).
+
+## MathLive vs Mathpix and chatbots
+
+MathLive is built for one job: getting equations into Obsidian notes and editing them there. If you live in Obsidian, that means no screenshot → browser → copy → paste → fix-the-delimiters loop: the scan lands in your note as `$...$`/`$$...$$`, and the visual editor is right there to correct it.
+
+Honestly, where others win:
+
+- **Mathpix** is the better tool for heavy document conversion outside Obsidian: large PDF quotas, DOCX/PPTX conversion, and a developer API for batch pipelines. If you convert hundreds of pages a month or need programmatic OCR, use Mathpix.
+- **ChatGPT/Claude/Gemini vision** costs nothing extra if you already pay for it, and is fine for a one-off formula. The trade-off is the round-trip out of your note, output that may use `\(...\)` delimiters Obsidian doesn't render, and no visual editor to fix mistakes in place.
+- **Free OCR plugins** (local models, bring-your-own API key) cost nothing and keep images on your machine, at the price of setup and reliability. MathLive's self-hosted mode is there if you want that route with this editor.
+
+## FAQ
+
+**Is MathLive free?** The visual editor, math keyboard and formula search are free, open source (MIT) and need no account. Cloud scanning, drawing, Magic edit and PDF-to-notes use credits: 3 trial credits, then 10 free per account topped up to 5 monthly, or a paid plan for unlimited use. Self-hosted scanning is free.
+
+**Do I need an account?** Only for cloud scanning after the 3 trial credits. Connecting is one click: sign in with Google in your browser and Obsidian connects by itself. The editor and self-hosted scanning never need an account.
+
+**What happens to images I scan?** The image you choose is sent over an encrypted connection to MathLive's scanner, which passes it to an AI vision model and returns LaTeX. MathLive does not store your images, drawings, recordings, PDF pages or the formulas that come back, and does not use your data to train AI models. A record that a scan happened (time, size, success, model, cost) is kept to count credits and keep the service reliable. Details: [privacy policy](https://mathlive.danz.blog/privacy) and [Disclosures](#disclosures) below.
+
+**Does it track me or show ads?** No. The plugin has no analytics or tracking and shows no ads. It only connects to the internet when you start a scan, draw, Magic edit, PDF conversion, formula search or Connect.
+
+**Can I keep everything on my own machine?** Yes. Point MathLive at a compatible self-hosted scanner (for example [LaTeX-OCR](https://github.com/lukas-blecher/LaTeX-OCR)) and scans never leave your computer. The editor itself always runs locally in Obsidian.
+
+**What if the scanner gets a formula wrong?** Click the result and fix it in the visual editor — that's the point of landing in your note as editable LaTeX rather than an image. Check results before you rely on them, especially dense handwriting.
+
+**Does it work on mobile?** Yes, in Obsidian for iOS and Android: edit with the math keyboard, scan a photo from the camera or your library, or scan an image already in your note. You can also pair your phone by QR code and draw formulas on it into desktop Obsidian.
+
+**I already use Latex Suite / Quick Latex. Do I have to switch?** No. Keep Latex Suite for fast typing; MathLive adds scanning and visual editing, imports Quick Latex shorthands, and leaves typed LaTeX to your typing plugin so nothing expands twice.
 
 ## Settings
 
