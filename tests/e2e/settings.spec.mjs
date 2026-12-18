@@ -51,7 +51,7 @@ test.describe("settings", () => {
 				heading: item.classList.contains("setting-item-heading"),
 			}))
 		);
-		expect(rows.filter((row) => row.heading).map((row) => row.name)).toEqual(["Image scanner", "Inline editor", "Shorthands", "Advanced"]);
+		expect(rows.filter((row) => row.heading).map((row) => row.name)).toEqual(["Image scanner", "Inline editor", "Shorthands", "Advanced", "Feedback & support"]);
 		expect(rows.map((row) => row.name)).toEqual(
 			expect.arrayContaining([
 				"Guide",
@@ -74,6 +74,36 @@ test.describe("settings", () => {
 		);
 		await expect(settingsWindow.locator(".mathlive-settings-intro")).toContainText("visual formula editor");
 		await expect(settingRow(settingsWindow, "API key").getByRole("link")).toHaveAttribute("href", /mathlive\.danz\.blog/);
+	});
+
+	test("the feedback and support links are plain links that only open on a click", async ({ obsidian }) => {
+		const requests = [];
+		const onRequest = (request) => requests.push(request.url());
+		obsidian.context.on("request", onRequest);
+		try {
+			const settingsWindow = await openSettings(obsidian);
+			const rows = await settingsWindow.locator(".vertical-tab-content .setting-item").evaluateAll((items) =>
+				items.map((item) => item.querySelector(".setting-item-name")?.textContent)
+			);
+			expect(rows.slice(-3)).toEqual(["Feedback & support", "Send feedback", "Report a bug"]);
+
+			const feedback = settingRow(settingsWindow, "Send feedback");
+			await feedback.scrollIntoViewIfNeeded();
+			await expect(feedback).toContainText("nothing is sent until you send the email yourself");
+			const email = feedback.getByRole("link", { name: "Email the developer" });
+			await expect(email).toHaveAttribute("href", "mailto:hello@danz.blog?subject=MathLive%20feedback");
+			await expect(email).toHaveAttribute("target", "_blank");
+			await expect(email).toHaveAttribute("rel", "noopener");
+
+			const bug = settingRow(settingsWindow, "Report a bug").getByRole("link", { name: "Open an issue" });
+			await expect(bug).toHaveAttribute("href", "https://github.com/danzilberdan/obsidian-mathlive/issues/new/choose");
+			await expect(bug).toHaveAttribute("rel", "noopener");
+
+			// Drawing the tab opens and fetches nothing from either link.
+			expect(requests.filter((url) => /github\.com|^mailto:/.test(url))).toEqual([]);
+		} finally {
+			obsidian.context.off("request", onRequest);
+		}
 	});
 
 	test("shorthands typed in the settings are saved", async ({ obsidian, page: _page }) => {
