@@ -13,17 +13,7 @@
 		"test:e2e": "npm run build && playwright test",
 		"eval:help": "node --experimental-strip-types --no-warnings scripts/eval-help-search.mjs"
 	},
-	"keywords": [
-		"obsidian-plugin",
-		"latex",
-		"math",
-		"mathjax",
-		"equation-editor",
-		"ocr",
-		"image-to-latex",
-		"pdf-to-markdown",
-		"handwriting-recognition"
-	],
+	"keywords": ["obsidian-plugin", "latex", "math", "mathjax", "equation-editor", "ocr", "image-to-latex", "pdf-to-markdown", "handwriting-recognition"],
 	"author": "Dan Zilberman",
 	"license": "MIT",
 	"devDependencies": {
