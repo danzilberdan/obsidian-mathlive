@@ -490,6 +490,11 @@ body.mathlive-editing-block .cm-editor .cm-table-widget .math-block .MathJax {
   white-space: pre-wrap;
 }
 
+/* Feedback & support links sit in the control column, so keep each on one line. */
+.mathlive-settings-link {
+  white-space: nowrap;
+}
+
 .mathlive-notice-retry {
   margin-left: var(--size-4-2);
 }
