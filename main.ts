@@ -1206,7 +1206,7 @@ export class MathliveSettingTab extends PluginSettingTab {
 			button
 				.setButtonText("Connect")
 				.setCta()
-				.onClick(() => void account.connect())
+				.onClick(() => void account.connect(undefined, "plugin_settings"))
 		);
 	}
   }
