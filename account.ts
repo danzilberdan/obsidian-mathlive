@@ -23,10 +23,22 @@ export interface AccountStatus {
 	device?: string | null;
 }
 
+// How a connection that just succeeded started, so the plugin can offer a next step: which
+// button began it, whether a trial key was claimed with it (that user has already scanned), and
+// whether an action was waiting for the account and is about to run.
+export interface ConnectedInfo {
+	src?: string;
+	hadTrialKey: boolean;
+	hasWaitingAction: boolean;
+}
+
 interface AccountHost {
 	app: App;
 	settings: PluginSettings;
 	saveSettings(): Promise<void>;
+	// Called once a claim succeeds, before any waiting action runs. Returning true means the
+	// host showed the user what happened next, so no "connected" notice is shown as well.
+	onConnected?(info: ConnectedInfo): boolean;
 }
 
 // While the user approves in the browser, the plugin asks for its key this often...
@@ -281,11 +293,20 @@ export class CloudAccount {
 			window.clearTimeout(connection.timer);
 		}
 		this.connection = null;
-		await this.useKey(claimed.apikey, "device");
-		const email = typeof claimed.email === "string" && claimed.email ? ` to ${claimed.email}` : "";
-		new Notice(`MathLive is connected${email}.`);
+		// Read before the key changes: claiming from a trial means this user has scanned already.
+		const hadTrialKey = this.isTrial();
 		const waiting = this.afterConnect;
 		this.afterConnect = [];
+		await this.useKey(claimed.apikey, "device");
+		const guided = this.host.onConnected?.({
+			src: connection.src,
+			hadTrialKey,
+			hasWaitingAction: waiting.length > 0,
+		});
+		if (!guided) {
+			const email = typeof claimed.email === "string" && claimed.email ? ` to ${claimed.email}` : "";
+			new Notice(`MathLive is connected${email}.`);
+		}
 		this.changed();
 		for (const run of waiting) {
 			run();

@@ -22,10 +22,12 @@ import {
 	Notice,
 	SuggestModal,
 	getLinkpath,
+	normalizePath,
 } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import type { MathfieldElement } from "mathlive";
-import { CloudAccount } from "./account";
+import { CloudAccount, type ConnectedInfo } from "./account";
+import { GuidedFirstScanModal, sampleFormulaImage } from "./first-scan";
 import { createInlineMathEditorExtension } from "./mathlive-inline";
 import {
 	createMathfield,
@@ -562,6 +564,11 @@ export default class MathLivePlugin extends Plugin {
 			// Updated from a version without the welcome window: this isn't a new user.
 			this.settings.welcomeShown = true;
 		}
+		if (saved && saved.guidedFirstScanShown === undefined && saved.apiKey && saved.apiKeySource !== "trial") {
+			// Updated from a version without the guided first scan, already connected: connecting
+			// again isn't a first run. Someone with no key, or only a trial, can still get it.
+			this.settings.guidedFirstScanShown = true;
+		}
 	}
 
 	// The main window plus any popout windows that are open.
@@ -648,23 +655,79 @@ export default class MathLivePlugin extends Plugin {
 		};
 	}
 
-	async scanScreenAreaIntoNote() {
-		const target = this.noteScanTarget();
+	// A note for a scan to land in: the open one, or a new one when none is open, so scanning
+	// never dead-ends on "open a note first". The new note is named after what it's for.
+	async ensureNoteScanTarget(newNoteName = "Untitled"): Promise<ScanTarget | null> {
+		const open = this.noteScanTarget();
+		if (open) {
+			return open;
+		}
+		try {
+			let path = normalizePath(`${newNoteName}.md`);
+			for (let n = 1; this.app.vault.getAbstractFileByPath(path); n++) {
+				path = normalizePath(`${newNoteName} ${n}.md`);
+			}
+			const file = await this.app.vault.create(path, "");
+			const leaf = this.app.workspace.getLeaf("tab");
+			await leaf.openFile(file);
+			if (leaf.view instanceof MarkdownView) {
+				this.lastNoteView = leaf.view;
+			}
+		} catch (error) {
+			console.error("MathLive: couldn't create a note for the scan:", error);
+			new Notice("MathLive couldn't create a note for the scanned formula.");
+			return null;
+		}
+		return this.noteScanTarget();
+	}
+
+	async scanScreenAreaIntoNote(newNoteName?: string) {
+		const target = await this.ensureNoteScanTarget(newNoteName);
 		if (!target) {
-			new Notice("Open a note first, so the scanned formula has somewhere to go.");
 			return;
 		}
 		await scanScreenAreaInto(this.app, target, activeDocument);
 	}
 
 	// The phone's camera or photo library, or a file picker on a computer.
-	async scanPhotoIntoNote() {
-		const target = this.noteScanTarget();
+	async scanPhotoIntoNote(newNoteName?: string) {
+		const target = await this.ensureNoteScanTarget(newNoteName);
 		if (!target) {
-			new Notice("Open a note first, so the scanned formula has somewhere to go.");
 			return;
 		}
 		await scanPhotoInto(target, activeDocument);
+	}
+
+	// Connecting before ever scanning: offer the first scan right away, once. Connecting from a
+	// trial, or with a scan waiting for the account, already has a next step, so neither is
+	// interrupted. Returns whether the window was shown (account.ts then skips its notice).
+	onConnected(info: ConnectedInfo): boolean {
+		const proactive = [undefined, "plugin_welcome", "plugin_settings", "plugin_menu", "plugin_guide", "plugin_editor"];
+		if (this.settings.guidedFirstScanShown || info.hadTrialKey || info.hasWaitingAction || !proactive.includes(info.src)) {
+			return false;
+		}
+		this.settings.guidedFirstScanShown = true;
+		void this.saveSettings();
+		new GuidedFirstScanModal(
+			this.app,
+			() => void (CAN_SCAN_SCREEN ? this.scanScreenAreaIntoNote("MathLive first scan") : this.scanPhotoIntoNote("MathLive first scan")),
+			() => void this.scanSampleIntoNote()
+		).open();
+		return true;
+	}
+
+	// The guided window's sample: a real scan of a drawn formula, charged like any other.
+	async scanSampleIntoNote() {
+		const target = await this.ensureNoteScanTarget("MathLive first scan");
+		if (!target) {
+			return;
+		}
+		const image = await sampleFormulaImage();
+		if (!image) {
+			new Notice("MathLive couldn't make the sample formula.");
+			return;
+		}
+		await scanImageInto(target, image, "sample");
 	}
 
 	// The images embedded in a note, read from its text so a photo attached a moment ago counts.

@@ -5,6 +5,7 @@ import {
 	modalAiAction,
 	expect,
 	modalField,
+	noteText,
 	notices,
 	openedUrls,
 	putImageOnClipboard,
@@ -25,12 +26,24 @@ async function scanInEditorWindow(page) {
 	await modalAiAction(page, "Scan clipboard image");
 }
 
-// The challenge in the /connect link the plugin opened.
+// The challenge in the newest /connect link the plugin opened.
 async function connectChallenge(page) {
-	await expect.poll(async () => (await openedUrls(page)).find((url) => url.startsWith(`${SITE}/connect?`))).toBeTruthy();
-	const url = new URL((await openedUrls(page)).find((url) => url.startsWith(`${SITE}/connect?`)));
+	const connectUrls = async () => (await openedUrls(page)).filter((url) => url.startsWith(`${SITE}/connect?`));
+	await expect.poll(async () => (await connectUrls()).length).toBeGreaterThan(0);
+	const url = new URL((await connectUrls()).at(-1));
 	expect(url.searchParams.get("device")).toBe("vault on Linux");
 	return url.searchParams.get("state");
+}
+
+const guidedFirstScan = (page) => page.locator(".mathlive-guided-first-scan-modal");
+
+// Connects the way a proactive button does, and approves it on the stub website.
+async function connectAndApprove(page, scanner, src) {
+	await page.evaluate((src) => {
+		void window.app.plugins.plugins.mathlive.account.connect(undefined, src);
+		return true;
+	}, src);
+	scanner.account.approve(await connectChallenge(page));
 }
 
 test.describe("account", () => {
@@ -70,6 +83,9 @@ test.describe("account", () => {
 		await expect(notices(page).filter({ hasText: "MathLive is connected to ada@example.com." })).toBeVisible();
 		expect(await pluginSettings(page)).toMatchObject({ apiKey: "device-key", apiKeySource: "device" });
 		await expect(modalField(page)).toHaveJSProperty("value", SCANNED_LATEX);
+		// The waiting scan was the next step, so no guided first-scan window interrupts it.
+		await expect(guidedFirstScan(page)).toHaveCount(0);
+		expect(await pluginSettings(page)).toMatchObject({ guidedFirstScanShown: false });
 		// The trial key isn't needed anymore.
 		await expect.poll(() => scanner.account.forgotten).toEqual(["trial-used"]);
 	});
@@ -86,6 +102,10 @@ test.describe("account", () => {
 		await page.evaluate((state) => window.app.plugins.plugins.mathlive.account.handleReturn({ action: "mathlive-auth", state }), challenge);
 		expect(await pluginSettings(page)).toMatchObject({ apiKey: "device-key", apiKeySource: "device" });
 		expect(Date.now() - started).toBeLessThan(1500);
+		// Connecting with nothing waiting offers the first scan instead of only a notice.
+		await expect(guidedFirstScan(page).locator(".modal-title")).toHaveText("Connected — 10 free credits");
+		await guidedFirstScan(page).getByRole("button", { name: "Not now" }).click();
+		await expect(guidedFirstScan(page)).toHaveCount(0);
 	});
 
 	test("a network with no trials left asks to connect and sends no scan", async ({ page, scanner }) => {
@@ -204,6 +224,12 @@ test.describe("account", () => {
 		scanner.account.approve(opened.searchParams.get("state"));
 
 		await expect(row).toContainText("Connected as ada@example.com · 9 credits left.", { timeout: 15_000 });
+		// Connecting from settings, before any scan, offers the guided first scan in the main window.
+		await expect(guidedFirstScan(page).locator(".modal-title")).toHaveText("Connected — 10 free credits");
+		await expect(guidedFirstScan(page).getByRole("button", { name: "Scan from screen" })).toBeVisible();
+		await guidedFirstScan(page).getByRole("button", { name: "Not now" }).click();
+		await expect(guidedFirstScan(page)).toHaveCount(0);
+		expect(await pluginSettings(page)).toMatchObject({ guidedFirstScanShown: true });
 		await row.getByRole("button", { name: "Disconnect" }).click();
 		await expect(row.getByRole("button", { name: "Connect" })).toBeVisible();
 		// The key is forgotten on the server in the background, after the row already shows Connect.
@@ -211,6 +237,93 @@ test.describe("account", () => {
 		expect(await pluginSettings(page)).toMatchObject({ apiKey: null, apiKeySource: null });
 		const saved = JSON.parse(fs.readFileSync(path.join(obsidian.vault, ".obsidian", "plugins", "mathlive", "data.json"), "utf8"));
 		expect(saved.apiKey).toBeNull();
+	});
+
+	test("connecting from the welcome window offers a sample scan, into a new note when none is open", async ({ page, scanner }) => {
+		await setSettings(page, { welcomeShown: false });
+		await page.evaluate(async () => {
+			await window.app.plugins.disablePlugin("mathlive");
+			await window.app.plugins.enablePlugin("mathlive");
+			return true;
+		});
+		const welcome = page.locator(".mathlive-welcome-modal");
+		await expect(welcome.locator(".modal-title")).toHaveText("Welcome to MathLive");
+		await welcome.getByRole("button", { name: "Connect account" }).click();
+		scanner.account.approve(await connectChallenge(page));
+
+		const guided = guidedFirstScan(page);
+		await expect(guided.locator(".modal-title")).toHaveText("Connected — 10 free credits", { timeout: 15_000 });
+		await expect(guided).toContainText("it uses 1 credit, like any scan");
+		// No note open: the sample makes one instead of dead-ending.
+		await page.evaluate(() => {
+			for (const leaf of window.app.workspace.getLeavesOfType("markdown")) {
+				leaf.detach();
+			}
+			return true;
+		});
+		await guided.getByRole("button", { name: "Try a sample" }).click();
+
+		await expect(notices(page).filter({ hasText: "Scanned formula added to the note" })).toBeVisible();
+		await expect.poll(() => noteText(page)).toContain(SCANNED_LATEX);
+		const scans = scanner.requests.filter((request) => request.url === "/predict/");
+		expect(scans).toHaveLength(1);
+		expect(scans[0]).toMatchObject({ apiKey: "device-key", hasPng: true });
+		expect(scans[0].client.source).toBe("sample");
+		expect(await pluginSettings(page)).toMatchObject({ guidedFirstScanShown: true });
+		await page.evaluate(async () => {
+			const file = window.app.vault.getAbstractFileByPath("MathLive first scan.md");
+			if (file) {
+				await window.app.vault.delete(file);
+			}
+			return true;
+		});
+	});
+
+	test("the guided window's main button scans from the screen into the note", async ({ page, scanner }) => {
+		await setSettings(page, { scanOtherApps: false });
+		await connectAndApprove(page, scanner, "plugin_settings");
+		const guided = guidedFirstScan(page);
+		await expect(guided.locator(".modal-title")).toHaveText("Connected — 10 free credits", { timeout: 15_000 });
+		await guided.getByRole("button", { name: "Scan from screen" }).click();
+
+		await expect(page.locator(".mathlive-capture-overlay")).toBeVisible();
+		await page.mouse.move(400, 200);
+		await page.mouse.down();
+		await page.mouse.move(500, 240, { steps: 3 });
+		await page.mouse.move(600, 280, { steps: 3 });
+		await expect(page.locator(".mathlive-capture-box")).toBeVisible();
+		await page.mouse.up();
+
+		await expect(notices(page).filter({ hasText: "Scanned formula added to the note" })).toBeVisible();
+		await expect.poll(() => noteText(page)).toContain(SCANNED_LATEX);
+		const scans = scanner.requests.filter((request) => request.url === "/predict/");
+		expect(scans).toHaveLength(1);
+		expect(scans[0].client.source).toBe("screen");
+	});
+
+	test("the guided first scan shows once, ever", async ({ page, scanner }) => {
+		await connectAndApprove(page, scanner, "plugin_settings");
+		await expect(guidedFirstScan(page)).toBeVisible({ timeout: 15_000 });
+		await guidedFirstScan(page).getByRole("button", { name: "Not now" }).click();
+		await expect(guidedFirstScan(page)).toHaveCount(0);
+
+		await page.evaluate(async () => {
+			await window.app.plugins.plugins.mathlive.account.disconnect();
+			return true;
+		});
+		await recordOpenedUrls(page);
+		await connectAndApprove(page, scanner, "plugin_settings");
+		await expect(notices(page).filter({ hasText: "MathLive is connected to ada@example.com." })).toBeVisible();
+		await expect(guidedFirstScan(page)).toHaveCount(0);
+		expect(await pluginSettings(page)).toMatchObject({ apiKey: "device-key", guidedFirstScanShown: true });
+	});
+
+	test("connecting from a trial does not offer the guided first scan", async ({ page, scanner }) => {
+		await setSettings(page, { apiKey: "trial-key", apiKeySource: "trial" });
+		await connectAndApprove(page, scanner, "plugin_trial_first");
+		await expect(notices(page).filter({ hasText: "MathLive is connected to ada@example.com." })).toBeVisible();
+		await expect(guidedFirstScan(page)).toHaveCount(0);
+		expect(await pluginSettings(page)).toMatchObject({ apiKey: "device-key", guidedFirstScanShown: false });
 	});
 });
 
