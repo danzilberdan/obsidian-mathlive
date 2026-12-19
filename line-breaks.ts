@@ -5,12 +5,23 @@
 
 const DISPLAYLINES = "\\displaylines";
 
-// Calls `visit` with the offset of every `\\` that is not inside braces or an environment.
+// Calls `visit` with the offset of every `\\` that is not inside braces,
+// an environment, or a comment.
 function forEachTopLevelBreak(latex: string, visit: (offset: number) => void) {
 	let braces = 0;
 	let environments = 0;
+	let comment = false;
+
 	for (let index = 0; index < latex.length; index += 1) {
 		const char = latex[index];
+
+		if (comment) {
+			if (char === "\n") {
+				comment = false;
+			}
+			continue;
+		}
+
 		if (char === "\\") {
 			const rest = latex.slice(index + 1, index + 7);
 			if (rest.startsWith("begin")) {
@@ -20,8 +31,10 @@ function forEachTopLevelBreak(latex: string, visit: (offset: number) => void) {
 			} else if (latex[index + 1] === "\\" && braces === 0 && environments === 0) {
 				visit(index);
 			}
-			// Skip the escaped character, so `\{` and `\\` are read as one token.
+
 			index += 1;
+		} else if (char === "%") {
+			comment = true;
 		} else if (char === "{") {
 			braces += 1;
 		} else if (char === "}") {
@@ -29,6 +42,7 @@ function forEachTopLevelBreak(latex: string, visit: (offset: number) => void) {
 		}
 	}
 }
+
 
 export function hasTopLevelLineBreak(latex: string): boolean {
 	let found = false;
@@ -71,8 +85,8 @@ function closingBrace(latex: string, open: number): number {
 export function toNoteLatex(value: string, original: string): string {
 	let latex = value;
 	const trimmed = value.trim();
-	if (!original.includes(DISPLAYLINES) && trimmed.startsWith(`${DISPLAYLINES}{`)) {
-		const open = DISPLAYLINES.length;
+	if (!original.includes(DISPLAYLINES) && /^\\displaylines\s*\{/.test(trimmed)) {
+		const open = trimmed.indexOf("{", DISPLAYLINES.length);
 		if (closingBrace(trimmed, open) === trimmed.length - 1) {
 			const inner = trimmed.slice(open + 1, -1).trim();
 			const breaks: number[] = [];
