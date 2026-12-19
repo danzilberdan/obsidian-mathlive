@@ -133,7 +133,7 @@ export function startStubScanner(port = 8502) {
 			};
 			const url = new URL(req.url, "http://stub");
 			if (req.url.startsWith("/draw/sessions") || req.url.startsWith("/draw/pairings")) {
-				draw.handle(req, body, apiKey, reply);
+				draw.handle(req, res, body, apiKey, reply);
 			} else if (req.method === "GET" && url.pathname === "/formulas/search") {
 				const q = url.searchParams.get("q") ?? "";
 				if (q.includes("down")) {
@@ -311,7 +311,7 @@ function createDrawStub(port) {
 				done: () => call("/close", { method: "POST" }, phoneKey),
 			};
 		},
-		handle(req, body, apiKey, reply) {
+		handle(req, res, body, apiKey, reply) {
 			const url = new URL(req.url, base);
 			const [, , kind, id, action] = url.pathname.split("/");
 			if (!id) {
@@ -382,7 +382,24 @@ function createDrawStub(port) {
 			}
 			if (action === "wait") {
 				const after = Number(url.searchParams.get("after") ?? 0);
-				const answer = () =>
+				let timer;
+				let settled = false;
+				const cleanup = () => {
+					clearTimeout(timer);
+					const index = session.waiters.indexOf(wake);
+					if (index !== -1) {
+						session.waiters.splice(index, 1);
+					}
+				};
+				const answer = () => {
+					if (settled) {
+						return;
+					}
+					settled = true;
+					cleanup();
+					if (res.headersSent || res.writableEnded || res.destroyed) {
+						return;
+					}
 					reply(200, {
 						events: session.events.slice(after).map((event, index) => ({ ...event, seq: after + index + 1 })),
 						next: Math.max(after, session.events.length),
@@ -392,13 +409,18 @@ function createDrawStub(port) {
 						desktopOnline: true,
 						device: session.phoneKey ? "iPhone" : null,
 					});
+				};
+				const wake = () => answer();
 				if (session.events.length > after || session.closed) {
 					answer();
 				} else {
-					const timer = setTimeout(answer, 2000);
-					session.waiters.push(() => {
-						clearTimeout(timer);
-						answer();
+					timer = setTimeout(answer, 2000);
+					session.waiters.push(wake);
+					res.once("close", () => {
+						if (!settled) {
+							settled = true;
+							cleanup();
+						}
 					});
 				}
 				return;
