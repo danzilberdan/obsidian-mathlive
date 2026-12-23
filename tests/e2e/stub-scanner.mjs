@@ -72,6 +72,8 @@ export function startStubScanner(port = 8502) {
 		paid: false,
 		approved: new Set(),
 		forgotten: [],
+		// What each successful claim said about itself: the button that started it, and the trial key.
+		claims: [],
 		approve(challenge) {
 			this.approved.add(challenge);
 		},
@@ -80,6 +82,7 @@ export function startStubScanner(port = 8502) {
 			this.paid = false;
 			this.approved.clear();
 			this.forgotten.length = 0;
+			this.claims.length = 0;
 		},
 	};
 	const STATUS = {
@@ -205,9 +208,10 @@ export function startStubScanner(port = 8502) {
 					reply(429, { detail: "No more trials from this network today.", code: "trial_unavailable" });
 				}
 			} else if (req.url === "/connect/claim" && req.method === "POST") {
-				const { verifier } = JSON.parse(body.toString() || "{}");
+				const { verifier, src, trialKey } = JSON.parse(body.toString() || "{}");
 				const challenge = crypto.createHash("sha256").update(String(verifier)).digest("hex");
 				if (account.approved.delete(challenge)) {
+					account.claims.push({ src: src ?? null, trialKey: trialKey ?? null });
 					reply(200, { apikey: "device-key", email: "ada@example.com", device: "vault on Linux" });
 				} else {
 					reply(202, { status: "pending" });
