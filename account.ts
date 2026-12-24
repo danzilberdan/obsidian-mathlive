@@ -433,20 +433,18 @@ export class CloudAccount {
 			const recently = Date.now() - this.lowScansWarnedAt < LOW_CREDITS_QUIET_MS;
 			if (status.trial) {
 				// The first successful scan is the moment MathLive proved itself: ask once,
-				// after the scan, never blocking it. Connecting keeps any trial credits
-				// left and adds the free account's 10.
+				// after the scan is in, never blocking it. Connecting keeps any trial credits
+				// left and adds the free account's 10. Marked as asked when the window opens,
+				// so it never comes back, however it's closed.
 				if (!this.settings.trialConnectPromptShown) {
 					this.settings.trialConnectPromptShown = true;
 					if (left === 1) {
 						this.settings.trialLowNoticeShown = true;
 					}
 					void this.host.saveSettings();
-					noticeWithButton(
-						"That worked. Connect a free account to keep your credits and get 10 more — no card.",
-						"Connect",
-						() => void this.connect(undefined, "plugin_trial_first"),
-						12000
-					);
+					if (!this.isConnecting()) {
+						new ConnectModal(this.host.app, this, "trial_first").open();
+					}
 				} else if (left === 1 && !this.settings.trialLowNoticeShown) {
 					this.settings.trialLowNoticeShown = true;
 					void this.host.saveSettings();
@@ -645,9 +643,10 @@ export class CloudAccount {
 	}
 }
 
-type ConnectReason = "trial_used" | "trial_unavailable" | "disconnected" | "more_pages";
+type ConnectReason = "trial_first" | "trial_used" | "trial_unavailable" | "disconnected" | "more_pages";
 
 const CONNECT_SRC: Record<ConnectReason, string> = {
+	trial_first: "plugin_trial_first",
 	trial_used: "plugin_trial_out",
 	trial_unavailable: "plugin_trial_unavailable",
 	disconnected: "plugin_disconnected",
@@ -655,6 +654,7 @@ const CONNECT_SRC: Record<ConnectReason, string> = {
 };
 
 const CONNECT_TITLES: Record<ConnectReason, string> = {
+	trial_first: "That worked.",
 	trial_used: "Your trial credits are used up",
 	trial_unavailable: "Connect MathLive to scan",
 	disconnected: "Connect MathLive again",
@@ -662,6 +662,8 @@ const CONNECT_TITLES: Record<ConnectReason, string> = {
 };
 
 const CONNECT_REASONS: Record<ConnectReason, string> = {
+	trial_first:
+		"Connect a free MathLive account to keep the trial credits you have left and get 10 more free credits. No card needed.",
 	trial_used: "Keep scanning with a free MathLive account. Any trial credits you have left move to your account, on top of its 10 free credits.",
 	trial_unavailable: "Scanning needs a free MathLive account.",
 	disconnected: "This device was disconnected from your MathLive account.",
@@ -669,7 +671,8 @@ const CONNECT_REASONS: Record<ConnectReason, string> = {
 };
 
 // Asks the user to connect at the moment a scan needs an account, then runs the scan once
-// connected.
+// connected. Also asks once, right after the first trial scan worked (trial_first), with nothing
+// waiting to run.
 export class ConnectModal extends Modal {
 	private stopListening: (() => void) | null = null;
 

@@ -36,6 +36,8 @@ async function connectChallenge(page) {
 }
 
 const guidedFirstScan = (page) => page.locator(".mathlive-guided-first-scan-modal");
+// The window that asks to connect once the first trial scan worked.
+const trialPrompt = (page) => page.locator(".mathlive-connect-modal", { has: page.locator(".modal-title", { hasText: "That worked." }) });
 
 // Connects the way a proactive button does, and approves it on the stub website.
 async function connectAndApprove(page, scanner, src) {
@@ -67,6 +69,57 @@ test.describe("account", () => {
 		await expect(modalField(page)).toHaveJSProperty("value", SCANNED_LATEX);
 		expect(await pluginSettings(page)).toMatchObject({ apiKey: "trial-key", apiKeySource: "trial" });
 		expect(scanner.requests.filter((request) => request.url === "/predict/").map((request) => request.apiKey)).toEqual(["trial-key"]);
+	});
+
+	test("the first trial scan that works asks once to connect, after the formula is in", async ({ page, scanner }) => {
+		await scanInEditorWindow(page);
+		const prompt = trialPrompt(page);
+		await expect(prompt.locator(".modal-title")).toHaveText("That worked.");
+		await expect(prompt).toContainText("keep the trial credits you have left and get 10 more free credits. No card needed.");
+		// The scan wasn't held back: its formula is already in the editor window.
+		await expect(modalField(page)).toHaveJSProperty("value", SCANNED_LATEX);
+		expect(await pluginSettings(page)).toMatchObject({ trialConnectPromptShown: true });
+		// A window now, not the old notice.
+		await expect(notices(page).filter({ hasText: "That worked." })).toHaveCount(0);
+
+		await prompt.getByRole("button", { name: "Not now" }).click();
+		await expect(prompt).toHaveCount(0);
+		expect(await openedUrls(page)).toHaveLength(0);
+
+		// The next scan works too, and isn't asked about again.
+		const statusChecks = () => scanner.requests.filter((request) => request.url === "/access-status").length;
+		const before = statusChecks();
+		await modalField(page).evaluate((field) => (field.value = ""));
+		await modalAiAction(page, "Scan clipboard image");
+		await expect(modalField(page)).toHaveJSProperty("value", SCANNED_LATEX);
+		expect(scanner.requests.filter((request) => request.url === "/predict/")).toHaveLength(2);
+		await expect.poll(statusChecks).toBeGreaterThan(before);
+		await page.waitForTimeout(500);
+		await expect(trialPrompt(page)).toHaveCount(0);
+	});
+
+	test("connecting from the first-scan prompt keeps the trial and is labelled plugin_trial_first", async ({ page, scanner }) => {
+		await scanInEditorWindow(page);
+		const prompt = trialPrompt(page);
+		await prompt.getByRole("button", { name: "Connect" }).click();
+		const challenge = await connectChallenge(page);
+		const connectUrl = new URL((await openedUrls(page)).at(-1));
+		expect(connectUrl.searchParams.get("src")).toBe("plugin_trial_first");
+		await expect(prompt).toContainText("Finish in your browser");
+
+		scanner.account.approve(challenge);
+		await expect(prompt).toHaveCount(0, { timeout: 15_000 });
+		expect(scanner.account.claims).toEqual([{ src: "plugin_trial_first", trialKey: "trial-key" }]);
+		expect(await pluginSettings(page)).toMatchObject({ apiKey: "device-key", apiKeySource: "device" });
+	});
+
+	test("someone who already saw the first-scan prompt isn't asked again", async ({ page, scanner }) => {
+		await setSettings(page, { apiKey: "trial-key", apiKeySource: "trial", trialConnectPromptShown: true });
+		await scanInEditorWindow(page);
+		await expect(modalField(page)).toHaveJSProperty("value", SCANNED_LATEX);
+		await expect.poll(() => scanner.requests.filter((request) => request.url === "/access-status").length).toBeGreaterThan(0);
+		await page.waitForTimeout(500);
+		await expect(trialPrompt(page)).toHaveCount(0);
 	});
 
 	test("when the trial is used up, connecting finishes the scan that was waiting", async ({ page, scanner }) => {
