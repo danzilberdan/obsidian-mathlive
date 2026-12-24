@@ -1,4 +1,4 @@
-import type { MathfieldElement } from "mathlive";
+import type { InlineShortcutDefinitions, MacroDictionary, MathfieldElement } from "mathlive";
 import { addTableMenuItems } from "./table-menu";
 import { type App, type Menu, Notice, Platform, requestUrl, setIcon } from "obsidian";
 import { FONT_FILES } from "./mathlive-fonts";
@@ -571,6 +571,32 @@ function useTypedLettersForShortcuts(mfe: MathfieldElement) {
 	);
 }
 
+// Hyperbolic and inverse trig operators missing from MathLive 0.111's built-in tables.
+// Inline shortcuts omit short a-forms (asech, acsch, acoth) so typing a*sech(x) stays consistent
+// with MathLive's asin/acosh behavior; explicit \asech, \acsch and \acoth still work in LaTeX mode.
+const EXTRA_OPERATOR_SHORTCUTS: InlineShortcutDefinitions = {
+	csch: "\\operatorname{csch}",
+	arccot: "\\operatorname{arccot}",
+	arcsinh: "\\operatorname{arcsinh}",
+	arccoth: "\\operatorname{arccoth}",
+	arsech: "\\operatorname{arsech}",
+	arcsch: "\\operatorname{arcsch}",
+	arcoth: "\\operatorname{arcoth}",
+};
+
+const EXTRA_OPERATOR_MACROS: MacroDictionary = {
+	...EXTRA_OPERATOR_SHORTCUTS,
+	sech: "\\operatorname{sech}",
+	arccosh: "\\operatorname{arccosh}",
+	arctanh: "\\operatorname{arctanh}",
+	asech: "\\operatorname{asech}",
+	acsch: "\\operatorname{acsch}",
+	acoth: "\\operatorname{acoth}",
+};
+
+let mergedMacros: MacroDictionary | null = null;
+let mergedInlineShortcuts: InlineShortcutDefinitions | null = null;
+
 export function createMathfield(config: MathfieldConfig): MathfieldElement {
 	if (!mathfieldElementCtor) {
 		throw new Error("MathLive was not initialized before creating a math-field.");
@@ -583,9 +609,26 @@ export function createMathfield(config: MathfieldConfig): MathfieldElement {
 	if (config.id) {
 		mfe.id = config.id;
 	}
+	let macrosPreconfigured = false;
+	if (mergedMacros) {
+		mfe.macros = mergedMacros;
+		macrosPreconfigured = true;
+	}
 	mfe.defaultMode = config.inline ? "inline-math" : "math";
 	mfe.value = config.initialValue;
 	mfe.addEventListener("mount", () => {
+		if (macrosPreconfigured) {
+			macrosPreconfigured = false;
+		} else {
+			if (!mergedMacros) {
+				mergedMacros = { ...mfe.macros, ...EXTRA_OPERATOR_MACROS };
+			}
+			mfe.macros = mergedMacros;
+		}
+		if (!mergedInlineShortcuts) {
+			mergedInlineShortcuts = { ...mfe.inlineShortcuts, ...EXTRA_OPERATOR_SHORTCUTS };
+		}
+		mfe.inlineShortcuts = mergedInlineShortcuts;
 		styleMathfieldInPopout(mfe);
 		addTableMenuItems(mfe);
 		if (!config.inline && !config.id) {
