@@ -13,12 +13,14 @@ import {
 	modalField,
 	noteLine,
 	noteText,
+	NOTE_TEXT,
 	putImageOnClipboard,
 	runCommand,
 	setBlockFormula,
 	setSettings,
 	slashWidths,
 	test,
+	unknownCommands,
 	waitForModalField,
 } from "./fixtures.mjs";
 
@@ -139,6 +141,39 @@ test.describe("reported bugs in 2.0", () => {
 		await page.keyboard.type("+dx", { delay: 60 });
 		await expect(inlineField(page, 1)).toHaveJSProperty("value", "\\alpha+\\beta+\\differentialD x");
 		await expect.poll(() => noteLine(page, "Last line")).toBe("Last line $\\alpha+\\beta+\\mathrm{d} x$ done.");
+	});
+
+	test("typing :: and ?= saves symbols that Obsidian's MathJax draws, and they open again", async ({ page }) => {
+		const field = inlineField(page, 1);
+		for (const [keys, saved] of [
+			[["Shift+Semicolon", "Shift+Semicolon"], "\\mathrel{::}"],
+			[["Shift+Slash", "Equal"], "\\stackrel{?}{=}"],
+		]) {
+			await page.evaluate(() => {
+				const editor = window.app.workspace.activeEditor.editor;
+				const line = editor.getValue().split("\n").findIndex((text) => text.startsWith("Last line"));
+				editor.setLine(line, "Last line $a$ done.");
+				return true;
+			});
+			await expect(field).toHaveJSProperty("value", "a");
+			await focusField(field);
+			await page.keyboard.press("End");
+			for (const key of keys) {
+				await page.keyboard.press(key);
+			}
+			await expect.poll(() => noteLine(page, "Last line")).toBe(`Last line $a${saved}$ done.`);
+			await page.evaluate((latex) => {
+				const editor = window.app.workspace.activeEditor.editor;
+				editor.setValue(`Again $${latex}$ here`);
+				return true;
+			}, `a${saved}`);
+			await expect(inlineField(page, 0)).toHaveJSProperty("value", `a${saved}`);
+			expect(await unknownCommands(inlineField(page, 0))).toBe(0);
+			await page.evaluate((text) => {
+				window.app.workspace.activeEditor.editor.setValue(text);
+				return true;
+			}, NOTE_TEXT);
+		}
 	});
 
 	test("#13: the editor window saves arrows that Obsidian's MathJax draws", async ({ page }) => {

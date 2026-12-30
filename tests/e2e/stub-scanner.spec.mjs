@@ -44,3 +44,24 @@ test("a draw wait that times out does not answer a later event", async () => {
 		await scanner.close();
 	}
 });
+
+test("a draw wait whose client goes away is forgotten before its timeout", async () => {
+	const port = await freePort();
+	const base = `http://127.0.0.1:${port}`;
+	const headers = { "api-key": "device-key", "content-type": "application/json" };
+	const scanner = await startStubScanner(port);
+	try {
+		const { id } = await (await fetch(`${base}/draw/sessions`, { method: "POST", headers, body: "{}" })).json();
+		const session = scanner.draw.latest();
+		const abort = new AbortController();
+		const wait = fetch(`${base}/draw/sessions/${id}/wait?after=0`, { headers, signal: abort.signal }).catch((error) => error.name);
+		await expect.poll(() => session.waiters.length).toBe(1);
+
+		abort.abort();
+		expect(await wait).toBe("AbortError");
+		// Well before the 2 seconds after which the wait would answer by itself.
+		await expect.poll(() => session.waiters.length, { timeout: 1000 }).toBe(0);
+	} finally {
+		await scanner.close();
+	}
+});

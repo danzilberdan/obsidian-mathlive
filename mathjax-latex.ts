@@ -64,6 +64,8 @@ const REPLACEMENTS: Record<string, string> = {
 	nsupset: "\\not\\supset",
 	colonequals: "\\mathrel{:=}",
 	vcentcolon: "\\mathrel{:}",
+	Colon: "\\mathrel{::}",
+	questeq: "\\stackrel{?}{=}",
 	doubleprime: "\\prime\\prime",
 	mathellipsis: "\\ldots",
 	llbracket: "[\\![",
