@@ -178,6 +178,15 @@ export const linePositions = (field) =>
 			return Math.round(((line.getBoundingClientRect().top - top) / (bottom - top)) * 100) / 100;
 		})
 	);
+// The slash of \not is a character only MathLive's own font has, 0.778em wide. In any other font it
+// is an empty box of another width.
+export const slashWidths = (field) =>
+	field.evaluate((element) =>
+		[...element.shadowRoot.querySelectorAll(".ML__cmr")]
+			.filter((part) => part.textContent === "\uE020")
+			.map((part) => (part.getBoundingClientRect().width / parseFloat(getComputedStyle(part).fontSize)).toFixed(3))
+	);
+
 export const unknownCommands = (field) => field.evaluate((element) => element.shadowRoot.querySelectorAll(".ML__error").length);
 
 // A formula's buttons show while the mouse is over it, so point at the formula first.

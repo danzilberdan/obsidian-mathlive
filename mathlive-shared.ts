@@ -17,24 +17,33 @@ type MathfieldElementCtor = typeof import("mathlive")["MathfieldElement"];
 let mathfieldElementCtor: MathfieldElementCtor | null = null;
 let convertLatexToMarkup: typeof import("mathlive")["convertLatexToMarkup"];
 let mathliveLoadPromise: Promise<MathfieldElementCtor> | null = null;
-const fontDocuments = new WeakSet<Document>();
+const fontsByDocument = new WeakMap<Document, FontFace[]>();
 
 // Registers MathLive's bundled fonts with the FontFace API. MathLive skips its own font
 // loading because styles.css sets --ML__static-fonts.
+//
+// A window only draws with fonts made by its own FontFace. With the main window's, formulas in a
+// popout window fell back to the system's fonts, which have no slash for \not and showed an empty
+// box in its place (#114).
 export function registerMathliveFonts(doc: Document) {
-	if (fontDocuments.has(doc)) {
+	const registered = fontsByDocument.get(doc);
+	if (registered?.every((face) => doc.fonts.has(face))) {
 		return;
 	}
-	fontDocuments.add(doc);
 
-	for (const [family, source, styleName, weight] of FONT_FILES) {
-		const face = new FontFace(family, `url("${source}") format("woff2")`, {
-			display: "swap",
-			style: styleName,
-			weight,
-		});
-		doc.fonts.add(face);
-	}
+	const { FontFace: WindowFontFace } = doc.win as Window & { FontFace: typeof FontFace };
+	const faces =
+		registered ??
+		FONT_FILES.map(
+			([family, source, styleName, weight]) =>
+				new WindowFontFace(family, `url("${source}") format("woff2")`, {
+					display: "swap",
+					style: styleName,
+					weight,
+				})
+		);
+	faces.forEach((face) => doc.fonts.add(face));
+	fontsByDocument.set(doc, faces);
 }
 
 function shouldSuppressMathliveImportError(args: unknown[]): boolean {
@@ -617,6 +626,8 @@ export function createMathfield(config: MathfieldConfig): MathfieldElement {
 	mfe.defaultMode = config.inline ? "inline-math" : "math";
 	mfe.value = config.initialValue;
 	mfe.addEventListener("mount", () => {
+		// The window the formula is shown in may not be the one the plugin was loaded in.
+		registerMathliveFonts(mfe.doc);
 		if (macrosPreconfigured) {
 			macrosPreconfigured = false;
 		} else {

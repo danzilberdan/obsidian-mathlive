@@ -1,5 +1,5 @@
 // Regression tests for the bugs reported in issues #12, #13, #18, #19, #21, #22, #23, #24, #25,
-// #91, #92 and #93, and the option asked for in #27.
+// #91, #92, #93 and #114, and the option asked for in #27.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +15,9 @@ import {
 	noteText,
 	putImageOnClipboard,
 	runCommand,
+	setBlockFormula,
 	setSettings,
+	slashWidths,
 	test,
 	waitForModalField,
 } from "./fixtures.mjs";
@@ -204,6 +206,24 @@ test.describe("reported bugs in 2.0", () => {
 		await blockField(page).locator("[part=virtual-keyboard-toggle]").click();
 		await expect(keyboard(page)).toBeVisible();
 		await hideKeyboard(page);
+	});
+
+	test("#114: the editor window brings back MathLive's fonts when they are gone from the window", async ({ page }) => {
+		await setBlockFormula(page, "\\not\\exists s");
+		await page.evaluate(() => {
+			for (const face of [...document.fonts]) {
+				if (face.family.startsWith("KaTeX_")) {
+					document.fonts.delete(face);
+				}
+			}
+			const editor = window.app.workspace.activeEditor.editor;
+			editor.setCursor(editor.offsetToPos(editor.getValue().indexOf("\\not")));
+			return true;
+		});
+		await runCommand(page, "mathlive:open-modal");
+		const field = await waitForModalField(page);
+		await expect.poll(() => slashWidths(field)).toEqual(["0.778"]);
+		await page.keyboard.press("Escape");
 	});
 
 	test("#27: with editing at the cursor, only the formula with the cursor is editable", async ({ page }) => {
