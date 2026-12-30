@@ -603,6 +603,16 @@ const EXTRA_OPERATOR_MACROS: MacroDictionary = {
 	acoth: "\\operatorname{acoth}",
 };
 
+// MathLive's built-in `sint` shortcut prevents `int` from hijacking `sin` + `t`, but its `after`
+// list omits letters, big operators, accents and non-letter symbols — so typing `rsintheta`,
+// `\int sintheta`, `\vec{r}sintheta` or `arcsintheta` turns `int` into `\int`. Since `sin` and
+// `arcsin` expand unconditionally, match `sint` and `arcsint` unconditionally too.
+const EXTRA_INLINE_SHORTCUTS: InlineShortcutDefinitions = {
+	...EXTRA_OPERATOR_SHORTCUTS,
+	sint: "\\sin t",
+	arcsint: "\\arcsin t",
+};
+
 let mergedMacros: MacroDictionary | null = null;
 let mergedInlineShortcuts: InlineShortcutDefinitions | null = null;
 
@@ -637,7 +647,7 @@ export function createMathfield(config: MathfieldConfig): MathfieldElement {
 			mfe.macros = mergedMacros;
 		}
 		if (!mergedInlineShortcuts) {
-			mergedInlineShortcuts = { ...mfe.inlineShortcuts, ...EXTRA_OPERATOR_SHORTCUTS };
+			mergedInlineShortcuts = { ...mfe.inlineShortcuts, ...EXTRA_INLINE_SHORTCUTS };
 		}
 		mfe.inlineShortcuts = mergedInlineShortcuts;
 		styleMathfieldInPopout(mfe);
