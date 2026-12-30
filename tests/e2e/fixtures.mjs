@@ -129,16 +129,17 @@ export const setSettings = (page, values) =>
 export const runCommand = (page, id) =>
 	page.evaluate((id) => window.app.commands.executeCommandById(id), id);
 
+// Obsidian 1.16's Electron has the clipboard only in its main process, where some calls are async.
 export const putImageOnClipboard = (page) =>
-	page.evaluate((file) => {
-		const { clipboard, nativeImage } = window.require("electron");
-		clipboard.writeImage(nativeImage.createFromPath(file));
-		return clipboard.availableFormats().includes("image/png");
+	page.evaluate(async (file) => {
+		const { clipboard, nativeImage } = window.require("electron").remote;
+		await clipboard.writeImage(nativeImage.createFromPath(file));
+		return Boolean(await clipboard.has("image/png"));
 	}, FORMULA_IMAGE);
 
 export const clearClipboard = (page) =>
-	page.evaluate(() => {
-		window.require("electron").clipboard.clear();
+	page.evaluate(async () => {
+		await window.require("electron").remote.clipboard.clear();
 		return true;
 	});
 

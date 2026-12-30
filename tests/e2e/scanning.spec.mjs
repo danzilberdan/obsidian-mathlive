@@ -137,10 +137,10 @@ test.describe("scanning a formula image", () => {
 	});
 
 	test("a big screenshot is scaled down before upload", async ({ page, scanner }) => {
-		const onClipboard = await page.evaluate((file) => {
-			const { clipboard, nativeImage } = window.require("electron");
+		const onClipboard = await page.evaluate(async (file) => {
+			const { clipboard, nativeImage } = window.require("electron").remote;
 			const image = nativeImage.createFromPath(file).resize({ width: 4000 });
-			clipboard.writeImage(image);
+			await clipboard.writeImage(image);
 			return image.getSize();
 		}, FORMULA_IMAGE);
 		expect(onClipboard.width).toBe(4000);
